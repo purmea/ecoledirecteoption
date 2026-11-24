@@ -1,0 +1,45 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Remakeit-free</title>
+<style>
+body{font:15px system-ui;max-width:860px;margin:24px auto;padding:0 16px;background:#0f1115;color:#e8e8ea}
+nav button{background:#1c1f26;color:#e8e8ea;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;margin-right:6px}
+nav button.on{background:#6d5efc}
+input,select,textarea{width:100%;box-sizing:border-box;background:#1c1f26;color:inherit;border:1px solid #2b2f3a;border-radius:8px;padding:9px;margin:4px 0}
+.row{display:flex;gap:8px}.card{background:#171a21;border-radius:10px;padding:12px;margin:10px 0}
+button.go{background:#6d5efc;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
+video{width:200px;border-radius:8px}.clip{display:flex;gap:12px;margin-top:10px}pre{white-space:pre-wrap;color:#9aa}
+.tab{display:none}.tab.on{display:block}small{color:#8b90a0}
+</style>
+<h1>Remakeit-free</h1>
+<nav><button data-t="clip" class="on">Clipping YouTube</button><button data-t="gen">Prompt → vidéo</button><button data-t="search">Recherche</button><button data-t="hist">Historique / Publier</button></nav>
+
+<div id="clip" class="tab on card"><b>YouTube → shorts viraux</b>
+<input id="cu" placeholder="URL YouTube ou chemin d'un fichier vidéo">
+<div class="row"><select id="cn"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
+<select id="cm"><option value="blur">Fond flouté (rien coupé)</option><option value="crop">Recadrage centre</option></select>
+<select id="cw"><option>tiny</option><option>base</option><option selected>small</option><option>medium</option></select>
+<input id="cl" placeholder="langue (fr, en… vide = auto)"></div>
+<button class="go" onclick="go('clip',cu.value,{n:+cn.value,mode:cm.value,model:cw.value,lang:cl.value})">Générer</button></div>
+
+<div id="gen" class="tab card"><b>Prompt → vidéo virale</b>
+<textarea id="gp" rows="4" placeholder="Ex : Top 5 des buts de Messi. (sans LLM configuré, le texte est lu tel quel comme script)"></textarea>
+<select id="gv"><option>fr-FR-HenriNeural</option><option>fr-FR-DeniseNeural</option><option>en-US-GuyNeural</option><option>en-US-JennyNeural</option></select>
+<button class="go" onclick="go('generate',gp.value,{voice:gv.value})">Générer</button></div>
+
+<div id="search" class="tab card"><b>Recherche intelligente</b> <small>(triée par vues/jour)</small>
+<div class="row"><input id="sq" placeholder="Sujet…"><button class="go" onclick="srch()">Chercher</button></div><div id="sr"></div></div>
+
+<div id="hist" class="tab"></div>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t=='hist')load()});
+async function go(kind,input,o){if(!input)return;await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,input,...o})});document.querySelector('[data-t=hist]').click()}
+async function srch(){$('sr').textContent='…';const r=await (await fetch('/api/search?q='+encodeURIComponent(sq.value))).json();
+$('sr').innerHTML=r.map(v=>`<div class=card><b>${v.title}</b><br><small>${v.channel} · ${v.views.toLocaleString()} vues · ${v.views_per_day.toLocaleString()}/jour</small><br><a href="#" onclick="cu.value='${v.url}';document.querySelector('[data-t=clip]').click()">→ Clipper</a></div>`).join('')}
+async function pub(f,i,j){const c=JOBS[i].result.clips[j];const at=prompt('Date de publication UTC (ex 2026-12-01T18:00:00Z) — vide = maintenant','');
+const r=await fetch('/api/publish/youtube',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file:c.url,title:c.title,description:c.description,tags:c.tags,publish_at:at||null})});alert(JSON.stringify(await r.json()))}
+let JOBS=[];async function load(){JOBS=await (await fetch('/api/jobs')).json();
+$('hist').innerHTML=JOBS.map((j,i)=>`<div class=card><b>${j.kind}</b> · ${j.status}<br><small>${j.input.slice(0,90)}</small><pre>${j.log||''}</pre>`+
+((j.result?.clips||[]).map((c,k)=>`<div class=clip><video src="${c.url}" controls></video><div><b>${c.title}</b><br><small>${c.tags.map(t=>'#'+t).join(' ')}</small>${c.score?'<br><small>score '+c.score+'</small>':''}<br><br><a href="${c.url}" download>Télécharger</a> · <a href="#" onclick="pub('',${i},${k});return false">Publier sur YouTube</a></div></div>`).join(''))+`</div>`).join('')}
+setInterval(()=>$('hist').classList.contains('on')&&load(),3000)
+</script>
