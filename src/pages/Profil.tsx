@@ -71,6 +71,7 @@ export function Profil() {
       <Toggle label="Confettis" hint="Quand tous les devoirs sont faits" on={ui.confetti} onChange={(v) => setUi({ confetti: v })} />
       <Toggle label="Noms sous les icônes" hint="Libellés de la barre du bas" on={ui.navLabels} onChange={(v) => setUi({ navLabels: v })} />
       <Toggle label="Couleurs des notes" hint="Vert, gris ou rouge selon la note" on={ui.gradeColors} onChange={(v) => setUi({ gradeColors: v })} />
+      <Toggle label="Couleurs du graphique" hint="Vert quand la moyenne monte, rouge quand elle baisse" on={ui.chartColors} onChange={(v) => setUi({ chartColors: v })} />
       <Toggle label="Planning : jour suivant le soir" hint={`Affiche demain à partir de ${ui.nextDayHour} h ${String(ui.nextDayMin).padStart(2, '0')}`} on={ui.nextDay} onChange={(v) => setUi({ nextDay: v })} />
       {ui.nextDay && (
         <div className="field">

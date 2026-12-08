@@ -12,8 +12,8 @@ export type Accent =
 export interface Custom { bg: string; accent: string }
 
 /** Réglages d'interface qui s'appliquent à toute l'application. */
-export interface UiSettings { animations: boolean; textSize: 'small' | 'normal' | 'large'; vibration: boolean; confetti: boolean; navLabels: boolean; nextDay: boolean; nextDayHour: number; nextDayMin: number; gradeColors: boolean }
-export const DEFAULT_UI: UiSettings = { animations: true, textSize: 'normal', vibration: true, confetti: true, navLabels: true, nextDay: true, nextDayHour: 18, nextDayMin: 0, gradeColors: true }
+export interface UiSettings { animations: boolean; textSize: 'small' | 'normal' | 'large'; vibration: boolean; confetti: boolean; navLabels: boolean; nextDay: boolean; nextDayHour: number; nextDayMin: number; gradeColors: boolean; chartColors: boolean }
+export const DEFAULT_UI: UiSettings = { animations: true, textSize: 'normal', vibration: true, confetti: true, navLabels: true, nextDay: true, nextDayHour: 18, nextDayMin: 0, gradeColors: true, chartColors: true }
 
 /** Fonds proposés. `bg` / `text` servent aussi à colorer la page de profil publique (doit rester aligné avec styles.css). */
 export const THEMES: { id: Exclude<Theme, 'perso'>; label: string; bg: string; fill: string; text: string }[] = [
@@ -121,6 +121,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     root.dataset.text = ui.textSize
     root.dataset.labels = ui.navLabels ? 'on' : 'off'
     root.dataset.gradecolors = ui.gradeColors ? 'on' : 'off'
+    root.dataset.chartcolors = ui.chartColors ? 'on' : 'off'
     fxFlags.vibration = ui.vibration
     fxFlags.confetti = ui.confetti
   }, [ui])

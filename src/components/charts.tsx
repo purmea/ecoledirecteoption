@@ -91,11 +91,13 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
           <text key={p.date} className="axis" x={x(p.date)} y={height - 6}
             textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>{toToday && p.date === today ? 'Auj.' : formatDate(p.date)}</text>
         ))}
-        {points.slice(1).map((p, i) => {
+        {(() => { let dir = 'up'; return points.slice(1).map((p, i) => {
           const d = p.value - points[i].value
-          return <path key={p.date} className={`seg draw ${Math.abs(d) < 0.005 ? 'flat' : d > 0 ? 'up' : 'down'}`} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
+          // Moyenne inchangée : le trait garde la couleur du sens précédent
+          if (Math.abs(d) >= 0.005) dir = d > 0 ? 'up' : 'down'
+          return <path key={p.date} className={`seg draw ${dir}`} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
             d={`M${x(points[i].date).toFixed(1)},${y(points[i].value).toFixed(1)}L${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`} />
-        })}
+        }) })()}
         {toToday && <path className="seg rest" d={`M${x(last.date).toFixed(1)},${y(last.value).toFixed(1)}L${x(today).toFixed(1)},${y(last.value).toFixed(1)}`} />}
         {a && <line className="crosshair" x1={x(a.date)} x2={x(a.date)} y1={m.t} y2={m.t + ih} />}
         <circle className={`series-dot after-draw ${tone ?? ''}`} cx={a ? x(a.date) : x(toToday ? today : last.date)} cy={y((a ?? last).value)} r={4.5} />
