@@ -9,6 +9,25 @@ import { displayedMonday, isoDate } from '../api/ecoledirecte'
 import { NowCard } from '../components/NowCard'
 import { CountUp } from '../fx'
 import { useHomeworkCheck } from '../hooks/useHomeworkCheck'
+import { useLocalStorage } from '../hooks/useLocalStorage'
+import type { ReactNode } from 'react'
+
+/** Section repliable de l'accueil : titre + chevron ; l'état ouvert/fermé est gardé même après fermeture de l'app. */
+function Fold({ id, title, meta, children }: { id: string; title: ReactNode; meta?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useLocalStorage<boolean>(`edo:fold:${id}`, false)
+  return (
+    <section className={`fold ${open ? 'open' : ''}`}>
+      <div className="fold-head">
+        <button className="fold-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <h2>{title}</h2>
+          <svg className="fold-chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+        {meta}
+      </div>
+      <div className="fold-body"><div>{children}</div></div>
+    </section>
+  )
+}
 
 const KIND = { absence: 'Absence', retard: 'Retard', punition: 'Punition', sanction: 'Sanction', exclusion: 'Exclusion' } as const
 
@@ -28,7 +47,7 @@ export function Accueil() {
 
 
   return (
-    <>
+    <div className="home-fit">
       <header className="page-header home-head">
         <div>
           <p className="eyebrow">
@@ -73,10 +92,11 @@ export function Accueil() {
         </div>
       )}
 
-      <SectionTitle meta={<a href="#/devoirs" className="link">Tout voir</a>}>À faire</SectionTitle>
+      <div className="home-folds">
+      <Fold id="todo" title="Devoirs à faire" meta={<a href="#/devoirs" className="link">Tout voir</a>}>
       {todo.length === 0 ? <Empty>Tout est fait</Empty> : (
         <ul className="list todo">
-          {todo.slice(0, 3).map((h) => (
+          {todo.slice(0, 6).map((h) => (
             <li key={h.id}>
               <button className="check" onClick={() => onCheck(h.id, h.due, h.done)} aria-label="Marquer comme fait" aria-pressed={false}>
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
@@ -92,12 +112,12 @@ export function Accueil() {
           ))}
         </ul>
       )}
+      </Fold>
 
       {incidents.length > 0 && (
-        <>
-          <SectionTitle meta={unjustified > 0 ? <span className="status bad">{unjustified} non justifiée{unjustified > 1 ? 's' : ''}</span> : undefined}>Vie scolaire</SectionTitle>
+        <Fold id="vie" title="Vie scolaire" meta={unjustified > 0 ? <span className="status bad">{unjustified} non justifiée{unjustified > 1 ? 's' : ''}</span> : undefined}>
           <ul className="list">
-            {incidents.slice(0, 4).map((i) => (
+            {incidents.slice(0, 6).map((i) => (
               <li key={i.id}>
                 <div className="grow">
                   <strong>{KIND[i.kind]}{(i.kind === 'absence' || i.kind === 'retard') && (
@@ -109,8 +129,9 @@ export function Accueil() {
               </li>
             ))}
           </ul>
-        </>
+        </Fold>
       )}
-    </>
+      </div>
+    </div>
   )
 }
