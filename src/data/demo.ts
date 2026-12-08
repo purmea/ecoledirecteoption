@@ -40,6 +40,10 @@ const rawGrades: Grade[] = [
   { period: 'A001', id: 'g29', subject: 'Espagnol', label: 'Vocabulaire', value: 19, outOf: 20, coef: 1, classAvg: 15.0, date: '2026-11-06' },
   { period: 'A001', id: 'g30', subject: 'Anglais', label: 'Oral final', value: 19, outOf: 20, coef: 1, classAvg: 13.5, date: '2026-11-07' },
   { period: 'A001', id: 'g31', subject: 'Français', label: 'Contrôle — Poésie', value: 18, outOf: 20, coef: 2, classAvg: 11.5, date: '2026-11-08' },
+  { period: 'A002', id: 'g32', subject: 'Mathématiques', label: 'Interrogation — Fonctions', value: 14, outOf: 20, coef: 1, classAvg: 11.9, date: '2026-12-01' },
+  { period: 'A002', id: 'g33', subject: 'Anglais', label: 'Compréhension orale', value: 16, outOf: 20, coef: 1, classAvg: 12.8, date: '2026-12-02' },
+  { period: 'A002', id: 'g34', subject: 'Histoire-Géo', label: 'Croquis — La France', value: 13, outOf: 20, coef: 1, classAvg: 11.4, date: '2026-12-03' },
+  { period: 'A002', id: 'g35', subject: 'Physique-Chimie', label: 'TP — Circuits', value: 15.5, outOf: 20, coef: 1, classAvg: 12.6, date: '2026-12-04' },
 ]
 
 // Min/max de classe et type de devoir, pour montrer le détail d'une note.

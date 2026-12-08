@@ -36,7 +36,7 @@ function niceDomain(values: number[]) {
 // ---------------------------------------------------------------------------
 // Courbe d'évolution (une seule série : le titre de la carte la nomme)
 
-export function TrendChart({ points, label, tone }: { points: { date: string; value: number }[]; label: string; tone?: 'up' | 'down' }) {
+export function TrendChart({ points, label, tone, compare }: { points: { date: string; value: number }[]; label: string; tone?: 'up' | 'down'; compare?: { label: string; value: number } }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
@@ -46,7 +46,7 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
   const m = { t: 14, r: 44, b: 26, l: 30 }
   const iw = Math.max(10, width - m.l - m.r)
   const ih = height - m.t - m.b
-  const { lo, hi, ticks } = niceDomain(points.map((p) => p.value))
+  const { lo, hi, ticks } = niceDomain([...points.map((p) => p.value), ...(compare ? [compare.value] : [])])
   const t0 = +new Date(points[0].date)
   const today = new Date().toISOString().slice(0, 10)
   const lastDate = points[points.length - 1].date
@@ -98,6 +98,12 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
           return <path key={p.date} className={`seg draw ${dir}`} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
             d={`M${x(points[i].date).toFixed(1)},${y(points[i].value).toFixed(1)}L${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`} />
         }) })()}
+        {compare && (
+          <g className="compare">
+            <line x1={m.l} x2={m.l + iw} y1={y(compare.value)} y2={y(compare.value)} />
+            <text x={m.l + iw - 4} y={y(compare.value) + 14} textAnchor="end">{compare.label} · {fmt(compare.value)}</text>
+          </g>
+        )}
         {toToday && <path className="seg rest" d={`M${x(last.date).toFixed(1)},${y(last.value).toFixed(1)}L${x(today).toFixed(1)},${y(last.value).toFixed(1)}`} />}
         {a && <line className="crosshair" x1={x(a.date)} x2={x(a.date)} y1={m.t} y2={m.t + ih} />}
         <circle className={`series-dot after-draw ${tone ?? ''}`} cx={a ? x(a.date) : x(toToday ? today : last.date)} cy={y((a ?? last).value)} r={4.5} />

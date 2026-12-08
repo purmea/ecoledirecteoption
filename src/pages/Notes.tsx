@@ -42,6 +42,16 @@ export function Notes() {
   const subjects = groupBySubject(list).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'))
   const avg = generalAverage(list)
   const simAvg = sims.length ? generalAverage([...list, ...sims]) : null
+  // Comparaison avec la période précédente (ligne de repère sur le graphique)
+  const compare = useMemo(() => {
+    const at = main.findIndex((p) => p.code === period)
+    if (at < 1) return undefined
+    const prev = main[at - 1]
+    const v = generalAverage(grades.filter((g) => g.period === prev.code || g.periodCode === prev.code))
+    return v === null ? undefined : { label: periodShort(prev.label), value: v }
+  }, [main, period, grades])
+  // Meilleure matière de la période
+  const best = subjects.length > 1 ? subjects.reduce((a, b) => (b.average > a.average ? b : a)).subject : null
   const timeline = averageTimeline(list)
   const streak = gradeStreak(list)
   // Évolution de la moyenne avec la dernière note : vert si elle monte, rouge si elle baisse (onglet Notes uniquement).
@@ -65,7 +75,7 @@ export function Notes() {
                 <i aria-hidden="true">{tone === 'up' ? '▲' : '▼'}</i>{tone === 'up' ? '+' : '−'}{fmt(Math.abs(delta))} depuis la dernière note
               </span>
             )}
-            <TrendChart points={timeline} label="Évolution de la moyenne générale" tone={tone} />
+            <TrendChart points={timeline} label="Évolution de la moyenne générale" tone={tone} compare={compare} />
           </section>
 
           <SectionTitle meta={sims.length > 0 && (
@@ -79,7 +89,7 @@ export function Notes() {
               return (
                 <section key={s.subject} className="gt-row">
                   <header>
-                    <h3>{s.subject}{s.hasCoef && <small className="subj-coef">coef. {fmt(s.coef)}</small>}</h3>
+                    <h3>{s.subject}{s.subject === best && <span className="best-subj" title="Meilleure matière" aria-label="Meilleure matière"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M9 17h6v3H9z" /></svg></span>}{s.hasCoef && <small className="subj-coef">coef. {fmt(s.coef)}</small>}</h3>
                     <b className={`gt-avg ${mine.length ? 'gt-avg-sim' : ''} ${tone20(rowAvg)}`}>{rowAvg !== null ? fmt(rowAvg) : '—'}</b>
                   </header>
                   <div className="gt-notes">

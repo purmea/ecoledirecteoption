@@ -175,6 +175,15 @@ export function Devoirs() {
           </div>
           </div>
           {pastErr && showPast && <p className="muted small">{pastErr}</p>}
+          {upcoming.length > 0 && (() => {
+            const done = upcoming.filter((h) => h.done).length
+            return (
+              <div className="hw-progress" role="progressbar" aria-valuemin={0} aria-valuemax={upcoming.length} aria-valuenow={done} aria-label="Devoirs faits">
+                <span className="hw-progress-bar"><i style={{ width: `${(done / upcoming.length) * 100}%` }} /></span>
+                <small>{done}/{upcoming.length} faits</small>
+              </div>
+            )
+          })()}
 
           <div className="swipe-area" {...swipe}>
           <header className="day-head">
