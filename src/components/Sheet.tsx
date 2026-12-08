@@ -31,6 +31,26 @@ export function Sheet({ open, title, onClose, children, light }: { open: boolean
   }, [open, onClose])
   // Glisser la poignée : on suit le doigt ; lâcher loin ou vite vers le bas ferme, sinon ça remonte.
   const sheetRef = useRef<HTMLElement>(null)
+  // iOS : empêche le « rebond » de la page derrière ; le détail ne défile que s'il est plus haut que l'écran
+  const wrapRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const w = wrapRef.current
+    if (!open || !w) return
+    let y0 = 0
+    const start = (e: TouchEvent) => { y0 = e.touches[0].clientY }
+    const move = (e: TouchEvent) => {
+      const el = sheetRef.current
+      const inSheet = !!el && el.contains(e.target as Node)
+      const dy = e.touches[0].clientY - y0
+      const scrollable = !!el && el.scrollHeight > el.clientHeight + 1
+      const atTop = !!el && el.scrollTop <= 0
+      const atBottom = !!el && el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+      if (!inSheet || !scrollable || (atTop && dy > 0) || (atBottom && dy < 0)) { if (e.cancelable) e.preventDefault() }
+    }
+    w.addEventListener('touchstart', start, { passive: true })
+    w.addEventListener('touchmove', move, { passive: false })
+    return () => { w.removeEventListener('touchstart', start); w.removeEventListener('touchmove', move) }
+  }, [open])
   const frame = useRef(0)
   const drag = useRef<{ y: number; t: number; lastY: number; lastT: number; v: number } | null>(null)
   const setY = (y: number, anim: boolean) => {
@@ -74,7 +94,7 @@ export function Sheet({ open, title, onClose, children, light }: { open: boolean
 
   if (!shown) return null
   return createPortal(
-    <div className={`sheet-wrap ${light ? 'light' : ''} ${closing ? 'closing' : ''}`}>
+    <div ref={wrapRef} className={`sheet-wrap ${light ? 'light' : ''} ${closing ? 'closing' : ''}`}>
       <div className="sheet-backdrop" onClick={onClose} />
       <section className="sheet" ref={sheetRef} role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-handle" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
