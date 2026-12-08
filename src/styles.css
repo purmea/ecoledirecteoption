@@ -1145,3 +1145,5 @@ input, select, textarea { font-size: max(16px, 1em); }
 .reauth-dot + a { align-self: center; display: grid; }
 .howto { margin: 4px 0 18px; padding-left: 20px; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.45; }
 .howto svg { vertical-align: -3px; }
+[data-gradecolors=off] .gt-note.good, [data-gradecolors=off] .gt-note.low { background: color-mix(in srgb, var(--text) 7%, transparent); }
+[data-gradecolors=off] .gt-avg.good, [data-gradecolors=off] .gt-avg.low, [data-gradecolors=off] .gd-hero.good strong, [data-gradecolors=off] .gd-hero.low strong, [data-gradecolors=off] .score.low { color: var(--text); }

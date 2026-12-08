@@ -68,6 +68,16 @@ export function Profil() {
       <Toggle label="Vibrations" hint="Léger retour au toucher (selon le téléphone)" on={ui.vibration} onChange={(v) => setUi({ vibration: v })} />
       <Toggle label="Confettis" hint="Quand tous les devoirs sont faits" on={ui.confetti} onChange={(v) => setUi({ confetti: v })} />
       <Toggle label="Noms sous les icônes" hint="Libellés de la barre du bas" on={ui.navLabels} onChange={(v) => setUi({ navLabels: v })} />
+      <Toggle label="Couleurs des notes" hint="Vert, gris ou rouge selon la note" on={ui.gradeColors} onChange={(v) => setUi({ gradeColors: v })} />
+      <Toggle label="Planning : jour suivant le soir" hint={`Affiche demain à partir de ${ui.nextDayHour} h`} on={ui.nextDay} onChange={(v) => setUi({ nextDay: v })} />
+      {ui.nextDay && (
+        <label className="field">
+          <span>À partir de</span>
+          <select className="select" value={ui.nextDayHour} onChange={(e) => setUi({ nextDayHour: Number(e.target.value) })}>
+            {Array.from({ length: 12 }, (_, i) => i + 12).map((h) => <option key={h} value={h}>{h} h 00</option>)}
+          </select>
+        </label>
+      )}
       </Group>
 
       <SectionTitle>Compte</SectionTitle>

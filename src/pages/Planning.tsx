@@ -1,3 +1,4 @@
+import { useAppearance } from '../state/appearance'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useSession } from '../state/session'
 import { useWeek } from '../hooks/useWeek'
@@ -80,7 +81,8 @@ export function Planning() {
     if (doc.fullscreenElement || doc.webkitFullscreenElement) void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
     else void (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.())
   }
-  const [date, setDate] = useState(() => new Date())
+  const { ui } = useAppearance()
+  const [date, setDate] = useState(() => { const n = new Date(); return ui.nextDay && n.getHours() >= ui.nextDayHour ? addDays(n, 1) : n })
   const [menu, setMenu] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)

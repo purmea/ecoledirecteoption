@@ -12,8 +12,8 @@ export type Accent =
 export interface Custom { bg: string; accent: string }
 
 /** Réglages d'interface qui s'appliquent à toute l'application. */
-export interface UiSettings { animations: boolean; textSize: 'small' | 'normal' | 'large'; vibration: boolean; confetti: boolean; navLabels: boolean }
-export const DEFAULT_UI: UiSettings = { animations: true, textSize: 'normal', vibration: true, confetti: true, navLabels: true }
+export interface UiSettings { animations: boolean; textSize: 'small' | 'normal' | 'large'; vibration: boolean; confetti: boolean; navLabels: boolean; nextDay: boolean; nextDayHour: number; gradeColors: boolean }
+export const DEFAULT_UI: UiSettings = { animations: true, textSize: 'normal', vibration: true, confetti: true, navLabels: true, nextDay: true, nextDayHour: 18, gradeColors: true }
 
 /** Fonds proposés. `bg` / `text` servent aussi à colorer la page de profil publique (doit rester aligné avec styles.css). */
 export const THEMES: { id: Exclude<Theme, 'perso'>; label: string; bg: string; fill: string; text: string }[] = [
@@ -29,10 +29,10 @@ export const ACCENTS: { id: Exclude<Accent, 'perso'>; label: string; l: string; 
   { id: 'rouge', label: 'Rouge', l: '#e5102e', d: '#e5102e' },
   { id: 'orange', label: 'Orange', l: '#ee4a00', d: '#ee4a00' },
   { id: 'jaune', label: 'Jaune', l: '#ffc61a', d: '#ffc61a' },
-  { id: 'vert', label: 'Vert', l: '#1fdb82', d: '#1fdb82' },
+  { id: 'vert', label: 'Vert', l: '#12c93a', d: '#12c93a' },
   { id: 'turquoise', label: 'Turquoise', l: '#14d4e8', d: '#14d4e8' },
   { id: 'bleu', label: 'Bleu', l: '#1d6bff', d: '#1d6bff' },
-  { id: 'violet', label: 'Violet', l: '#7b3ff2', d: '#7b3ff2' },
+  { id: 'violet', label: 'Violet', l: '#6a12ff', d: '#6a12ff' },
   { id: 'rose', label: 'Rose', l: '#e0197f', d: '#e0197f' },
   { id: 'blanc', label: 'Blanc', l: '#1a1a22', d: '#ffffff' },
 ]
@@ -120,6 +120,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     root.dataset.anim = ui.animations ? 'on' : 'off'
     root.dataset.text = ui.textSize
     root.dataset.labels = ui.navLabels ? 'on' : 'off'
+    root.dataset.gradecolors = ui.gradeColors ? 'on' : 'off'
     fxFlags.vibration = ui.vibration
     fxFlags.confetti = ui.confetti
   }, [ui])
