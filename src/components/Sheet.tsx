@@ -8,6 +8,14 @@ export function Sheet({ open, title, onClose, children, light }: { open: boolean
   const [closing, setClosing] = useState(false)
   const last = useRef<ReactNode>(children)
   if (open) last.current = children
+  // Fond bloqué pendant qu'un détail est ouvert : le glisser ne fait plus bouger la page derrière (iOS compris)
+  useEffect(() => {
+    if (!open) return
+    const b = document.body, y = window.scrollY
+    const prev = b.style.cssText
+    b.style.cssText += `;position:fixed;top:-${y}px;left:0;right:0;overflow:hidden`
+    return () => { b.style.cssText = prev; window.scrollTo(0, y) }
+  }, [open])
   useEffect(() => {
     if (open) { setShown(true); setClosing(false); return }
     if (!shown) return

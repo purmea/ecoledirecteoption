@@ -1289,3 +1289,5 @@ button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer
 .nav-item { justify-content: center; padding-top: 2px; }
 .test-line strong { font-size: 17px; }
 .test-line .days-left { font-size: 24px; }
+.sheet { overscroll-behavior: contain; }
+.sheet-backdrop { touch-action: none; }
