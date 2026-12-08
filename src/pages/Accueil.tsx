@@ -42,7 +42,6 @@ export function Accueil() {
   const trend = averageTimeline(periodGrades)
   const delta = trend.length > 1 ? trend[trend.length - 1].value - trend[trend.length - 2].value : null
   const todo = homework.filter((h) => !h.done).sort((a, b) => a.due.localeCompare(b.due))
-  const unjustified = incidents.filter((i) => (i.kind === 'absence' || i.kind === 'retard') && !i.justified).length
   const latest = [...grades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3)
 
 
@@ -79,7 +78,7 @@ export function Accueil() {
 
       <NowCard lessons={applyPlan(lessons, isoDate(displayedMonday()))} />
 
-      <SectionTitle meta={<a href="#/notes" className="link">Tout voir</a>}>Dernières notes</SectionTitle>
+      <SectionTitle>Dernières notes</SectionTitle>
       {latest.length === 0 ? <Empty>Aucune note</Empty> : (
         <div className="notes-row">
           {latest.map((g) => (
@@ -93,7 +92,7 @@ export function Accueil() {
       )}
 
       <div className="home-folds">
-      <Fold id="todo" title="Devoirs à faire" meta={<a href="#/devoirs" className="link">Tout voir</a>}>
+      <Fold id="todo" title="Devoirs à faire">
       {todo.length === 0 ? <Empty>Tout est fait</Empty> : (
         <ul className="list todo">
           {todo.slice(0, 6).map((h) => (
@@ -115,7 +114,7 @@ export function Accueil() {
       </Fold>
 
       {incidents.length > 0 && (
-        <Fold id="vie" title="Vie scolaire" meta={unjustified > 0 ? <span className="status bad">{unjustified} non justifiée{unjustified > 1 ? 's' : ''}</span> : undefined}>
+        <Fold id="vie" title="Vie scolaire">
           <ul className="list">
             {incidents.slice(0, 6).map((i) => (
               <li key={i.id}>
