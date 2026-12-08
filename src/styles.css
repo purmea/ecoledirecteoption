@@ -1140,3 +1140,6 @@ input, select, textarea { font-size: max(16px, 1em); }
 .reauth-dot:active { transform: scale(.92); }
 .reauth-dot + a { margin-left: 10px !important; }
 @keyframes reauth-dot-in { from { opacity: 0; transform: scale(.6); } }
+/* Rond « se reconnecter » : même taille et même ligne que le rond des initiales */
+.reauth-dot { width: 44px; height: 44px; align-self: center; }
+.reauth-dot + a { align-self: center; display: grid; }

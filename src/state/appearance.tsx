@@ -28,9 +28,9 @@ export const THEMES: { id: Exclude<Theme, 'perso'>; label: string; bg: string; f
 export const ACCENTS: { id: Exclude<Accent, 'perso'>; label: string; l: string; d: string }[] = [
   { id: 'rouge', label: 'Rouge', l: '#e5102e', d: '#ff2d46' },
   { id: 'orange', label: 'Orange', l: '#ee4a00', d: '#ff5a1f' },
-  { id: 'jaune', label: 'Jaune', l: '#b07d00', d: '#ffc61a' },
-  { id: 'vert', label: 'Vert', l: '#0a9d56', d: '#1fdb82' },
-  { id: 'turquoise', label: 'Turquoise', l: '#008ea6', d: '#14d4e8' },
+  { id: 'jaune', label: 'Jaune', l: '#ffc61a', d: '#ffc61a' },
+  { id: 'vert', label: 'Vert', l: '#1fdb82', d: '#1fdb82' },
+  { id: 'turquoise', label: 'Turquoise', l: '#14d4e8', d: '#14d4e8' },
   { id: 'bleu', label: 'Bleu', l: '#1d6bff', d: '#3b86ff' },
   { id: 'violet', label: 'Violet', l: '#7b3ff2', d: '#9a5cff' },
   { id: 'rose', label: 'Rose', l: '#e0197f', d: '#ff3fa4' },
