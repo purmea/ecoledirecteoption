@@ -44,7 +44,9 @@ export function Profil() {
             </button>
           ))}
           <button role="radio" aria-checked={accent === 'perso'} className="accent-dot" onClick={() => setAccent('perso')}>
-            <span style={{ background: custom.accent }} />
+            <span className="perso-dot" style={{ background: custom.accent, color: appColors.dark ? '#fff' : '#000' }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+            </span>
             Perso
           </button>
         </div>

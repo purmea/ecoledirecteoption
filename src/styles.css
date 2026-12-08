@@ -1155,3 +1155,5 @@ input, select, textarea { font-size: max(16px, 1em); }
 .wheel-item { height: 36px; display: grid; place-items: center; scroll-snap-align: center; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer; }
 .wheel-item.on { color: var(--text); font-weight: 600; }
 .wheel-sep { font-size: 22px; }
+.accent-dot .perso-dot { display: grid; place-items: center; }
+.perso-dot svg { width: 45%; height: 45%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
