@@ -101,11 +101,11 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
         </>
       )}
     </div>
-    <Sheet open={!!shown} title="Cours" light onClose={() => setShown(null)}>
+    <Sheet open={!!shown} title="Cours" onClose={() => setShown(null)}>
       {shown && (
         <div className="lesson-peek">
           <span className="eyebrow">{shown.when}</span>
-          <h2 className="sheet-title">{shown.l.subject}</h2>
+          <h2 className="sheet-title peek-subject">{shown.l.subject}</h2>
           <dl>
             <div><dt>Horaire</dt><dd>{shown.l.start} – {shown.l.end}</dd></div>
             <div><dt>Durée</dt><dd>{dur(toMin(shown.l.end) - toMin(shown.l.start))}</dd></div>
