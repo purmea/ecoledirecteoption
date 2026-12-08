@@ -122,7 +122,7 @@ function toStudent(a: Account): Student {
 }
 
 interface RawGrades {
-  periodes?: { codePeriode: string; periode: string; annuel: boolean; dateDebut: string; dateFin: string }[]
+  periodes?: { codePeriode: string; periode: string; annuel: boolean; dateDebut: string; dateFin: string; ensembleMatieres?: { disciplines?: { discipline: string; coef: number | string; sousMatiere?: boolean }[] } }[]
   notes?: {
     id: number; devoir: string; codePeriode: string; libelleMatiere: string; coef: string; noteSur: string
     valeur: string; nonSignificatif: boolean; date: string; moyenneClasse: string
@@ -136,6 +136,12 @@ async function fetchGrades(s: Session) {
     .filter((p) => !p.annuel)
     .map((p) => ({ code: p.codePeriode, label: p.periode, start: p.dateDebut, end: p.dateFin }))
 
+  // Coefficients des matières, par période (ensembleMatieres.disciplines d'École Directe)
+  const subjCoef = new Map<string, number>()
+  for (const p of r.data.periodes ?? []) for (const d of p.ensembleMatieres?.disciplines ?? []) {
+    const c = num(String(d.coef)); if (d.sousMatiere || c === null || c <= 0) continue
+    subjCoef.set(`${p.codePeriode}|${prettySubject(d.discipline)}`, c)
+  }
   const grades: Grade[] = []
   for (const n of r.data.notes ?? []) {
     const value = num(n.valeur)
@@ -145,6 +151,7 @@ async function fetchGrades(s: Session) {
       id: String(n.id),
       period: n.codePeriode.slice(0, 4),
       periodCode: n.codePeriode,
+      subjectCoef: subjCoef.get(`${n.codePeriode}|${prettySubject(n.libelleMatiere)}`) ?? subjCoef.get(`${n.codePeriode.slice(0, 4)}|${prettySubject(n.libelleMatiere)}`),
       subject: prettySubject(n.libelleMatiere),
       label: n.devoir || 'Évaluation',
       value,

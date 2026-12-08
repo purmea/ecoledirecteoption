@@ -18,6 +18,8 @@ export interface Grade {
   period: string // Period.code
   /** Code de période complet donné par École Directe (peut viser une sous-période). */
   periodCode?: string
+  /** Coefficient de la matière dans la moyenne générale (donné par l'établissement). */
+  subjectCoef?: number
   subject: string
   label: string
   value: number

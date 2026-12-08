@@ -85,7 +85,7 @@ export function Notes() {
               return (
                 <section key={s.subject} className="gt-row">
                   <header>
-                    <h3>{s.subject}</h3>
+                    <h3>{s.subject}{s.hasCoef && <small className="subj-coef">coef. {fmt(s.coef)}</small>}</h3>
                     <b className={`gt-avg ${mine.length ? 'gt-avg-sim' : ''} ${tone20(rowAvg)}`}>{rowAvg !== null ? fmt(rowAvg) : '—'}</b>
                   </header>
                   <div className="gt-notes">

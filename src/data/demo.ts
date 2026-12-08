@@ -43,8 +43,10 @@ const rawGrades: Grade[] = [
 ]
 
 // Min/max de classe et type de devoir, pour montrer le détail d'une note.
-const grades: Grade[] = rawGrades.map((g, i) => g.classAvg === null ? g : ({
+const SUBJECT_COEF: Record<string, number> = { 'Mathématiques': 4, 'Français': 4, 'Histoire-Géo': 3, 'Anglais': 3, 'Espagnol': 2, 'Physique-Chimie': 2, 'SVT': 2, 'EPS': 1 }
+const grades: Grade[] = rawGrades.map((g, i) => g.classAvg === null ? { ...g, subjectCoef: SUBJECT_COEF[g.subject] } : ({
   ...g,
+  subjectCoef: SUBJECT_COEF[g.subject],
   classMin: Math.max(0, Math.round((g.classAvg - 4 - (i % 3)) * 2) / 2),
   classMax: Math.min(g.outOf, Math.round((g.classAvg + 4 + (i % 4)) * 2) / 2),
   type: g.coef >= 2 ? 'Devoir surveillé' : i % 2 ? 'Interrogation écrite' : 'Travail en classe',

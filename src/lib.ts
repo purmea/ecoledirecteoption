@@ -13,7 +13,9 @@ export function weightedAverage(list: Grade[]): number | null {
 export function generalAverage(list: Grade[]): number | null {
   const subjects = groupBySubject(list)
   if (!subjects.length) return null
-  return subjects.reduce((s, x) => s + x.average, 0) / subjects.length
+  // Pondérée par le coefficient de chaque matière (1 si l'établissement n'en donne pas)
+  const total = subjects.reduce((s, x) => s + x.coef, 0)
+  return subjects.reduce((s, x) => s + x.average * x.coef, 0) / total
 }
 
 export function groupBySubject(list: Grade[]) {
@@ -24,6 +26,8 @@ export function groupBySubject(list: Grade[]) {
     const classTotal = withClass.reduce((s, g) => s + g.coef, 0)
     return {
       subject,
+      coef: items.find((g) => g.subjectCoef)?.subjectCoef ?? 1,
+      hasCoef: items.some((g) => g.subjectCoef),
       items: [...items].sort((a, b) => b.date.localeCompare(a.date)),
       average: weightedAverage(items)!,
       /** Évolution de la moyenne de la matière avec la dernière note (null s'il n'y a qu'une note). */
