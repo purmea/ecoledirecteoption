@@ -52,7 +52,7 @@ export function BottomNav({ current, badges }: { current: Route; badges: Partial
           data-lit={drag !== null && items.indexOf(it) === shown ? '' : undefined}
           aria-current={current === it.route || (it.route === 'profil' && current === 'reglages') ? 'page' : undefined}>
           <span className="nav-icon">
-            <Icon name={it.icon} />
+            <Icon name={it.icon} size={26} />
             {(badges[it.route] ?? 0) > 0 && (it.route === 'devoirs'
               ? <span className="badge count" role="img" aria-label={`${badges[it.route]} devoir${badges[it.route]! > 1 ? 's' : ''} à faire pour le prochain jour`}>{badges[it.route]}</span>
               : <span className="badge" role="img" aria-label={`${badges[it.route]} non lus`} />)}
