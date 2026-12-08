@@ -1311,3 +1311,6 @@ html, body { overscroll-behavior: none; }
 /* Enchaînement fluide : la barre commence à se remplir pendant que la page finit d'arriver */
 .hw-progress-bar i { animation: hw-grow 1s cubic-bezier(0.33, 0, 0.15, 1) 0.22s both; }
 .page[data-dir='1'] .hw-progress-bar i, .page[data-dir='-1'] .hw-progress-bar i { animation-delay: 0.32s; }
+/* Apparition des messages plus douce : plus longue, sans à-coup, léger flou qui se dissipe */
+@keyframes msg-in-soft { from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(3px); } 60% { filter: blur(0); } }
+.msg-list > li.msg-in { animation: msg-in-soft 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both; will-change: transform, opacity; }
