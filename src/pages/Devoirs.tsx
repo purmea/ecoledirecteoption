@@ -43,6 +43,37 @@ export function Devoirs() {
   }, [upcoming, past, showPast])
   const onCheck = useHomeworkCheck()
   const stripRef = useRef<HTMLDivElement>(null)
+  // Effet élastique aux bouts de la barre des jours : plus on tire, plus ça résiste, puis ça revient.
+  useEffect(() => {
+    const el = stripRef.current
+    if (!el) return
+    let x0 = 0, y0 = 0, base = 0, pulling = false, lock: 'x' | 'y' | null = null
+    const rubber = (d: number) => { const w = el.clientWidth; return Math.sign(d) * (1 - 1 / (Math.abs(d) * 0.55 / w + 1)) * w }
+    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; pulling = false; lock = null; el.style.transition = 'none' }
+    const move = (e: TouchEvent) => {
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0
+      if (!lock && Math.hypot(dx, dy) > 6) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (lock !== 'x') return
+      const max = el.scrollWidth - el.clientWidth
+      const atStart = el.scrollLeft <= 0 && dx > 0, atEnd = el.scrollLeft >= max - 1 && dx < 0
+      if (!pulling && (atStart || atEnd)) { pulling = true; base = dx }
+      if (!pulling) return
+      const d = dx - base
+      if ((atStart && d < 0) || (atEnd && d > 0) || (!atStart && !atEnd)) { pulling = false; el.style.transform = ''; return }
+      if (e.cancelable) e.preventDefault()
+      el.style.transform = `translateX(${rubber(d)}px)`
+    }
+    const end = () => {
+      if (!pulling) return
+      pulling = false
+      el.style.transition = 'transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15)'
+      el.style.transform = ''
+    }
+    el.addEventListener('touchstart', start, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end)
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
+  }, [])
 
   // Jours qui ont des devoirs (triés), avec le nombre restant à faire pour chacun.
   const days = useMemo(() => {
