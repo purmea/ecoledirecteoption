@@ -82,7 +82,7 @@ export function Accueil() {
       {latest.length === 0 ? <Empty>Aucune note</Empty> : (
         <div className="notes-row">
           {latest.map((g) => (
-            <a href="#/notes" key={g.id} className="note-tile" aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
+            <a href="#/notes" key={g.id} className={`note-tile ${g === latest[0] ? 'latest' : ''}`} aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
               <strong>{fmt(g.value)}<small>/{g.outOf}</small></strong>
               <span className="note-subject">{g.subject}</span>
               <small>{formatDate(g.date)}</small>

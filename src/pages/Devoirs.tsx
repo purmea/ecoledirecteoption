@@ -179,7 +179,7 @@ export function Devoirs() {
           <div className="swipe-area" {...swipe}>
           <header className="day-head">
             <h2>{formatDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-            <span>{current ? (current.left === 0 ? 'Tout est fait' : `${current.left} à faire sur ${current.total}`) : ''}</span>
+            <span>{current ? (current.left === 0 ? 'Tout est fait' : `${current.left}/${current.total}`) : ''}</span>
           </header>
 
           {list.length === 0 ? <Empty>Aucun devoir ce jour-là</Empty> : (
@@ -219,7 +219,7 @@ export function DevoirView({ id }: { id: string }) {
   return (
     <article className="hw-view">
       <a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a>
-      <PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} />
+      <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
       {h.test && <span className="status">Évaluation</span>}
       <label className="toggle-row hw-done">
         <span className="grow"><span>Fait</span></span>

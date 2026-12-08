@@ -68,7 +68,6 @@ export function Notes() {
                 <section key={s.subject} className="gt-row">
                   <header>
                     <h3>{s.subject}</h3>
-                    {s.classAverage !== null && <small>classe {fmt(s.classAverage)}</small>}
                     <b className={`gt-avg ${mine.length ? 'gt-avg-sim' : ''} ${tone20(rowAvg)}`}>{rowAvg !== null ? fmt(rowAvg) : '—'}</b>
                   </header>
                   <div className="gt-notes">
@@ -162,7 +161,6 @@ function GradeDetail({ g, all }: { g: Grade; all: Grade[] }) {
       {cls !== null && (
         <div className="gd-class">
           <div className="gd-stats">
-            <span><small>Moyenne classe</small><b>{fmt(cls)}</b></span>
             {min !== null && <span><small>Plus basse</small><b>{fmt(min)}</b></span>}
             {max !== null && <span><small>Plus haute</small><b>{fmt(max)}</b></span>}
           </div>

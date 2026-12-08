@@ -17,7 +17,7 @@ export function usePullToRefresh(onRefresh: () => Promise<unknown>, enabled: boo
     const set = (v: number) => { pullRef.current = v; setPull(v) }
     // Pas de « tirer pour actualiser » depuis une zone qui défile à l'horizontale (barre des jours…).
     const onStart = (e: TouchEvent) => {
-      const inScroller = (e.target as Element | null)?.closest?.('.day-strip, [data-no-ptr]')
+      const inScroller = (e.target as Element | null)?.closest?.('.day-strip, [data-no-ptr], .sheet-wrap')
       start.current = window.scrollY <= 0 && !inScroller ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
     }
     const onMove = (e: TouchEvent) => {
