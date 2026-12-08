@@ -1308,3 +1308,6 @@ html, body { overscroll-behavior: none; }
 /* La barre démarre 2 ms avant la fin de la transition de page (0,55 s ; 0,75 s quand on change d'onglet) */
 .hw-progress-bar i { animation-delay: 0.548s; }
 .page[data-dir='1'] .hw-progress-bar i, .page[data-dir='-1'] .hw-progress-bar i { animation-delay: 0.748s; }
+/* Enchaînement fluide : la barre commence à se remplir pendant que la page finit d'arriver */
+.hw-progress-bar i { animation: hw-grow 1s cubic-bezier(0.33, 0, 0.15, 1) 0.22s both; }
+.page[data-dir='1'] .hw-progress-bar i, .page[data-dir='-1'] .hw-progress-bar i { animation-delay: 0.32s; }
