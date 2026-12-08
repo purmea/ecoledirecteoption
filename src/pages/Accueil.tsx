@@ -10,6 +10,10 @@ import { NowCard } from '../components/NowCard'
 import { CountUp } from '../fx'
 import { useHomeworkCheck } from '../hooks/useHomeworkCheck'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { useState } from 'react'
+import { Sheet } from '../components/Sheet'
+import { GradeDetail } from './Notes'
+import type { Grade } from '../types'
 import type { ReactNode } from 'react'
 
 /** Section repliable de l'accueil : titre + chevron ; l'état ouvert/fermé est gardé même après fermeture de l'app. */
@@ -37,6 +41,7 @@ export function Accueil() {
   const reauth = useReauthUi()
   const me = useMyProfile()
   const onCheck = useHomeworkCheck()
+  const [openGrade, setOpenGrade] = useState<Grade | null>(null)
   const periodGrades = grades.filter((g) => g.period === currentPeriod)
   const avg = generalAverage(periodGrades)
   const trend = averageTimeline(periodGrades)
@@ -82,11 +87,11 @@ export function Accueil() {
       {latest.length === 0 ? <Empty>Aucune note</Empty> : (
         <div className="notes-row">
           {latest.map((g) => (
-            <a href="#/notes" key={g.id} className={`note-tile ${g === latest[0] ? 'latest' : ''}`} aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
+            <button key={g.id} onClick={() => setOpenGrade(g)} className={`note-tile ${g === latest[0] ? 'latest' : ''}`} aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
               <strong>{fmt(g.value)}<small>/{g.outOf}</small></strong>
               <span className="note-subject">{g.subject}</span>
               <small>{formatDate(g.date)}</small>
-            </a>
+            </button>
           ))}
         </div>
       )}
@@ -131,6 +136,9 @@ export function Accueil() {
         </Fold>
       )}
       </div>
+      <Sheet open={!!openGrade} title="Détail de la note" onClose={() => setOpenGrade(null)}>
+        {openGrade && <GradeDetail g={openGrade} all={periodGrades} />}
+      </Sheet>
     </div>
   )
 }

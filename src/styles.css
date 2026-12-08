@@ -1245,3 +1245,4 @@ input, select, textarea { font-size: max(16px, 1em); }
 .tabs.seg.multi { grid-auto-rows: 28px; row-gap: 0; padding: 3px; }
 .tabs.seg.multi button { padding: 0 4px; height: 28px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabs.seg.multi .seg-thumb { height: 28px; border-radius: 7px; }
+button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer; }

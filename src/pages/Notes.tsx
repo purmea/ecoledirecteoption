@@ -142,7 +142,7 @@ const on20 = (g: Grade) => (g.value / g.outOf) * 20
 const tone20 = (v: number | null) => (v === null ? '' : v >= 14 ? 'good' : v >= 10 ? 'mid' : 'low')
 
 /** Détail d'une note : tout ce qu'affiche École Directe, plus son effet sur tes moyennes. */
-function GradeDetail({ g, all }: { g: Grade; all: Grade[] }) {
+export function GradeDetail({ g, all }: { g: Grade; all: Grade[] }) {
   const v20 = on20(g)
   const subjectGrades = all.filter((x) => x.subject === g.subject)
   const without = subjectGrades.filter((x) => x.id !== g.id)
