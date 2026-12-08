@@ -56,7 +56,8 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
   const x = (d: string) => m.l + (t1 === t0 ? iw / 2 : ((+new Date(d) - t0) / (t1 - t0)) * iw)
   const y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * ih
   const last = points[points.length - 1]
-  const xLabels = [points[0], points[Math.floor((points.length - 1) / 2)], toToday ? { date: today, value: last.value } : last]
+  // 4 dates réparties sur l'axe (début, 1/3, 2/3, fin)
+  const xLabels = [0, 1 / 3, 2 / 3, 1].map((f) => ({ date: new Date(t0 + (t1 - t0) * f).toISOString().slice(0, 10), value: 0 }))
     .filter((p, i, a) => a.findIndex((q) => q.date === p.date) === i)
 
   const nearest = (clientX: number, el: Element) => {
