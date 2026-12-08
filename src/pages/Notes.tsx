@@ -18,8 +18,10 @@ export function Notes() {
     : [...new Set(grades.map((g) => g.period))].sort().map((code, i) => ({ code, label: `Période ${i + 1}`, start: '', end: '' })), [apiPeriods, grades])
   const main = periods.filter((p) => isMainPeriod(p.label))
   const extra = periods.filter((p) => !isMainPeriod(p.label))
+  // Une seule barre : grandes périodes, puis les autres (mi-semestre, bac blanc…), puis l'année
   const options = [
     ...main.map((p) => [p.code, periodShort(p.label)] as const),
+    ...extra.map((p) => [p.code, periodChip(p.label)] as const),
     ...(periods.length > 1 ? [[ALL, 'Année'] as const] : []),
   ]
   const [period, setPeriod] = useState(periods.some((p) => p.code === currentPeriod) ? currentPeriod : periods.at(-1)?.code ?? ALL)
@@ -52,14 +54,6 @@ export function Notes() {
     <>
       <PageHeader title="Notes" subtitle={label} />
       {options.length > 1 && <Segmented label="Période" value={period} onChange={(v) => { setPeriod(v); setSims([]); setAdding(null) }} options={options} />}
-      {extra.length > 0 && (
-        <div className="period-chips" role="tablist" aria-label="Autres périodes" data-no-ptr>
-          {extra.map((p) => (
-            <button key={p.code} role="tab" aria-selected={period === p.code} className={`period-chip ${period === p.code ? 'on' : ''}`}
-              onClick={() => { setPeriod(p.code); setSims([]); setAdding(null) }}>{periodChip(p.label)}</button>
-          ))}
-        </div>
-      )}
 
       {list.length === 0 ? <Empty>Aucune note sur cette période</Empty> : (
         <div className="swap-in" key={period}>

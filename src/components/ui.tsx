@@ -31,29 +31,35 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   const found = options.findIndex(([k]) => k === value)
   const index = Math.max(0, found)
   const ref = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<number | null>(null) // position du curseur, en « cases » (0 … n-1)
   const n = options.length
-  const at = (x: number) => {
-    const r = ref.current!.getBoundingClientRect()
-    return Math.max(0, Math.min(n - 1, ((x - r.left - 3) / (r.width - 6)) * n - 0.5))
+  // Beaucoup de choix → une seule barre sur plusieurs lignes (3 par ligne)
+  const cols = n <= 4 ? n : 3
+  const rows = Math.ceil(n / cols)
+  const [drag, setDrag] = useState<{ c: number; r: number } | null>(null) // position du curseur, en cases
+  const at = (x: number, y: number) => {
+    const b = ref.current!.getBoundingClientRect()
+    const c = Math.max(0, Math.min(cols - 1, ((x - b.left - 3) / (b.width - 6)) * cols - 0.5))
+    const r = Math.max(0, Math.min(rows - 1, ((y - b.top - 3) / (b.height - 6)) * rows - 0.5))
+    return { c, r }
   }
+  const cellOf = (p: { c: number; r: number }) => Math.min(n - 1, Math.round(p.r) * cols + Math.round(p.c))
   const start = (e: ReactPointerEvent) => {
     ref.current!.setPointerCapture(e.pointerId)
-    setDrag(at(e.clientX))
+    setDrag(at(e.clientX, e.clientY))
   }
-  const move = (e: ReactPointerEvent) => { if (drag !== null) setDrag(at(e.clientX)) }
+  const move = (e: ReactPointerEvent) => { if (drag !== null) setDrag(at(e.clientX, e.clientY)) }
   const end = () => {
     if (drag === null) return
-    const k = options[Math.round(drag)][0]
+    const k = options[cellOf(drag)][0]
     setDrag(null)
     if (k !== value) onChange(k)
   }
-  const pos = drag ?? index
-  const shown = drag !== null ? Math.round(drag) : found
+  const pos = drag ?? { c: index % cols, r: Math.floor(index / cols) }
+  const shown = drag !== null ? cellOf(drag) : found
   return (
-    <div className={`tabs seg ${drag !== null ? 'dragging' : ''} ${found < 0 && drag === null ? 'none' : ''}`} role="tablist" aria-label={label} ref={ref}
+    <div className={`tabs seg ${rows > 1 ? 'multi' : ''} ${drag !== null ? 'dragging' : ''} ${found < 0 && drag === null ? 'none' : ''}`} role="tablist" aria-label={label} ref={ref}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-      style={{ '--n': n, '--pos': pos } as CSSProperties}>
+      style={{ '--n': cols, '--rows': rows, '--pos': pos.c, '--row': pos.r } as CSSProperties}>
       <span className="seg-thumb" aria-hidden="true" />
       {options.map(([k, text], i) => (
         <button key={k} role="tab" aria-selected={value === k} className={shown === i ? 'lit' : ''}
