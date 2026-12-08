@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useData, useMessages, useSession } from '../state/session'
 import type { MessageDetail } from '../types'
@@ -60,8 +61,8 @@ export function Messages() {
         !messagesError && <Empty>{{ all: 'Aucun message', unread: 'Aucun message non lu', pinned: 'Aucun message épinglé', archived: 'Aucun message archivé', deleted: 'Aucun message supprimé' }[filter]}</Empty>
       ) : (
         <ul className="list msg-list" key={filter}>
-          {list.map((m) => (
-            <li key={m.id} className={`${m.read ? '' : 'unread'} ${m.pinned ? 'pinned' : ''}`}>
+          {list.map((m, i) => (
+            <li key={m.id} style={{ '--d': `${0.28 + Math.min(i, 12) * 0.05}s` } as CSSProperties} className={`msg-in ${m.read ? '' : 'unread'} ${m.pinned ? 'pinned' : ''}`}>
               <a href={`#/messages/${encodeURIComponent(m.id)}`}>
                 <i className="msg-dot" aria-label={m.read ? undefined : 'Non lu'} />
                 <span className="grow">

@@ -1298,3 +1298,9 @@ html, body { overscroll-behavior: none; }
 .nav { height: calc(var(--nav-h) + 6px + env(safe-area-inset-bottom) / 2); padding-bottom: calc(env(safe-area-inset-bottom) / 2); }
 .nav-pill { top: 6px; bottom: calc(6px + env(safe-area-inset-bottom) / 2); }
 .nav > .nav-pill { top: 6px; bottom: calc(6px + env(safe-area-inset-bottom) / 2); }
+@keyframes hw-grow { from { transform: scaleX(0); } }
+.hw-progress-bar i { transform-origin: left; animation: hw-grow 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) 0.15s both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(10px); } }
+.msg-list > li.msg-in { animation: msg-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0s) both; }
+:root[data-anim='off'] .hw-progress-bar i, :root[data-anim='off'] .msg-list > li.msg-in { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hw-progress-bar i, .msg-list > li.msg-in { animation: none; } }
