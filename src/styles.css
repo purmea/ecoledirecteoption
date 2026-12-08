@@ -1297,3 +1297,4 @@ html, body { overscroll-behavior: none; }
 /* Barre du bas : contenu centré (même espace au-dessus et en dessous) — la barre d'accueil iPhone ne mange plus que la moitié de sa zone */
 .nav { height: calc(var(--nav-h) + 6px + env(safe-area-inset-bottom) / 2); padding-bottom: calc(env(safe-area-inset-bottom) / 2); }
 .nav-pill { top: 6px; bottom: calc(6px + env(safe-area-inset-bottom) / 2); }
+.nav > .nav-pill { top: 6px; bottom: calc(6px + env(safe-area-inset-bottom) / 2); }
