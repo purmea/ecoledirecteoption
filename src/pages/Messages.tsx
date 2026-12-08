@@ -77,7 +77,7 @@ export function Messages() {
                 </span>
               </a>
               {m.deleted && (
-                <button className="text-btn" onClick={() => { messageAction(m.id, 'restore'); toast('Message restauré', 'check') }}>Restaurer</button>
+                <button className="icon-btn restore-btn" aria-label="Restaurer" title="Restaurer" onClick={() => { messageAction(m.id, 'restore'); toast('Message restauré', 'check') }}><Icon name="undo" size={20} /></button>
               )}
             </li>
           ))}

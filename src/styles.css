@@ -1168,3 +1168,5 @@ input, select, textarea { font-size: max(16px, 1em); }
 .tabs.seg button.lit { color: var(--on-accent); font-weight: 600; }
 .tabs.seg button { padding: 6px 2px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabs.seg::before { display: none; }
+.restore-btn { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.restore-btn:active { transform: scale(0.9); }
