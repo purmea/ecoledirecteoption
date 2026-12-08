@@ -62,7 +62,7 @@ export function Messages() {
       ) : (
         <ul className="list msg-list" key={filter}>
           {list.map((m, i) => (
-            <li key={m.id} style={{ '--d': `${0.28 + Math.min(i, 12) * 0.05}s` } as CSSProperties} className={`msg-in ${m.read ? '' : 'unread'} ${m.pinned ? 'pinned' : ''}`}>
+            <li key={m.id} style={{ '--d': `${0.28 + Math.min(i, 12) * 0.09}s` } as CSSProperties} className={`msg-in ${m.read ? '' : 'unread'} ${m.pinned ? 'pinned' : ''}`}>
               <a href={`#/messages/${encodeURIComponent(m.id)}`}>
                 <i className="msg-dot" aria-label={m.read ? undefined : 'Non lu'} />
                 <span className="grow">
