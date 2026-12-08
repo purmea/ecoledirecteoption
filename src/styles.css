@@ -1236,3 +1236,9 @@ input, select, textarea { font-size: max(16px, 1em); }
 .chart .seg.flat { stroke: var(--accent); opacity: 1; }
 .chart .seg.rest { stroke: var(--accent); stroke-dasharray: 2 5; opacity: 0.8; }
 .tabs.seg.multi button { padding: 5px 4px; font-size: 13px; line-height: 1.1; }
+/* Sections fermées : tout tient sur l'écran. Sections ouvertes : la page s'allonge et défile normalement. */
+.home-fit { height: auto; min-height: calc(100dvh - max(28px, env(safe-area-inset-top)) - var(--nav-h) - env(safe-area-inset-bottom) - 14px); }
+.page:has(> .home-fit .fold.open) { padding-bottom: calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); }
+.home-fit:has(.fold.open) { min-height: 0; }
+.home-folds .fold.open { flex: none; }
+.home-folds .fold-body { overflow: visible; }
