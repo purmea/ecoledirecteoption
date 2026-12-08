@@ -50,7 +50,7 @@ export function Sheet({ open, title, onClose, children, light }: { open: boolean
     w.addEventListener('touchstart', start, { passive: true })
     w.addEventListener('touchmove', move, { passive: false })
     return () => { w.removeEventListener('touchstart', start); w.removeEventListener('touchmove', move) }
-  }, [open])
+  }, [open, shown])
   const frame = useRef(0)
   const drag = useRef<{ y: number; t: number; lastY: number; lastT: number; v: number } | null>(null)
   const setY = (y: number, anim: boolean) => {
@@ -91,6 +91,43 @@ export function Sheet({ open, title, onClose, children, light }: { open: boolean
     } else setY(0, true)
   }
   useEffect(() => { if (open) setY(0, false) }, [open])
+  // Glisser vers le bas n'importe où dans le détail (quand il est tout en haut) pour le fermer
+  const closeRef = useRef(onClose); closeRef.current = onClose
+  useEffect(() => {
+    const el = sheetRef.current
+    if (!open || !el) return
+    let y0 = 0, x0 = 0, base = 0, on = false, lastY = 0, lastT = 0, v = 0
+    const start = (e: TouchEvent) => {
+      if ((e.target as Element).closest?.('.sheet-handle, input, textarea, select, [data-no-ptr]')) { y0 = NaN; return }
+      y0 = lastY = e.touches[0].clientY; x0 = e.touches[0].clientX; lastT = e.timeStamp; on = false; v = 0
+    }
+    const move = (e: TouchEvent) => {
+      if (Number.isNaN(y0)) return
+      const y = e.touches[0].clientY, dy = y - y0, dx = e.touches[0].clientX - x0
+      if (!on) {
+        if (dy > 6 && dy > Math.abs(dx) && el.scrollTop <= 0) { on = true; base = y }
+        else return
+      }
+      if (e.cancelable) e.preventDefault()
+      const d = Math.max(0, y - base)
+      el.style.transition = 'none'; el.style.transform = d ? `translateY(${d}px)` : ''
+      const dt = e.timeStamp - lastT
+      if (dt > 0) v = 0.6 * ((y - lastY) / dt) + 0.4 * v
+      lastY = y; lastT = e.timeStamp
+    }
+    const end = (e: TouchEvent) => {
+      if (!on) return
+      on = false
+      const d = lastY - base
+      const vv = e.timeStamp - lastT > 120 ? 0 : v
+      if (d > el.offsetHeight * 0.3 || (vv > 0.5 && d > 10)) { el.style.transition = 'none'; closeRef.current() }
+      else { el.style.transition = 'transform .3s cubic-bezier(.2,.9,.25,1)'; el.style.transform = '' }
+    }
+    el.addEventListener('touchstart', start, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end)
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
+  }, [open, shown])
 
   if (!shown) return null
   return createPortal(
