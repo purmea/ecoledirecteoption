@@ -1304,3 +1304,4 @@ html, body { overscroll-behavior: none; }
 .msg-list > li.msg-in { animation: msg-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0s) both; }
 :root[data-anim='off'] .hw-progress-bar i, :root[data-anim='off'] .msg-list > li.msg-in { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hw-progress-bar i, .msg-list > li.msg-in { animation: none; } }
+.hw-progress-bar i { animation: hw-grow 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) 0.55s both; }
