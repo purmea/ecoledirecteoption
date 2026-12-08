@@ -14,6 +14,7 @@ import { Sheet } from '../components/Sheet'
 import { GradeDetail } from './Notes'
 import type { Grade } from '../types'
 import { useTests } from '../state/tests'
+import { useSeenGrades } from '../state/seen'
 import type { ReactNode } from 'react'
 
 /** Section repliable de l'accueil : titre + chevron ; l'état ouvert/fermé est gardé même après fermeture de l'app. */
@@ -41,6 +42,7 @@ export function Accueil() {
   const reauth = useReauthUi()
   const me = useMyProfile()
   const tests = useTests()
+  const seen = useSeenGrades()
   const todayIso = new Date().toISOString().slice(0, 10)
   const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && tests.isTest(h))
     .sort((a, b) => a.due.localeCompare(b.due))
@@ -90,7 +92,7 @@ export function Accueil() {
       {latest.length === 0 ? <Empty>Aucune note</Empty> : (
         <div className="notes-row">
           {latest.map((g) => (
-            <button key={g.id} onClick={() => setOpenGrade(g)} className={`note-tile ${g === latest[0] ? 'latest' : ''}`} aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
+            <button key={g.id} onClick={() => { setOpenGrade(g); seen.markSeen(g.id) }} className={`note-tile ${g === latest[0] && !seen.isSeen(g.id) ? 'latest' : ''}`} aria-label={`${g.subject} : ${fmt(g.value)} sur ${g.outOf}`}>
               <strong>{fmt(g.value)}<small>/{g.outOf}</small></strong>
               <span className="note-subject">{g.subject}</span>
               <small>{formatDate(g.date)}</small>
@@ -101,18 +103,19 @@ export function Accueil() {
 
       <SectionTitle>Contrôles à venir</SectionTitle>
       {upcomingTests.length === 0 ? <Empty>Aucun contrôle prévu</Empty> : (
-        <div className="notes-row tests-row">
-          {upcomingTests.slice(0, 3).map((h) => {
+        <ul className="list tests">
+          {upcomingTests.slice(0, 4).map((h) => {
             const n = daysLeft(h.due)
             return (
-              <a key={h.id} href={`#/devoirs/${h.id}`} className={`note-tile test-tile ${n <= 2 ? 'soon' : ''}`}>
-                <strong>{n === 0 ? 'Auj.' : n === 1 ? 'Dem.' : <>J-{n}</>}</strong>
-                <span className="note-subject">{h.subject}</span>
-                <small>{formatDate(h.due, { weekday: 'short', day: 'numeric' })}</small>
-              </a>
+              <li key={h.id}>
+                <a href={`#/devoirs/${h.id}`} className="test-line">
+                  <strong className="grow">{h.subject}</strong>
+                  <span className="days-left">{n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : `J-${n}`}</span>
+                </a>
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
 
       <div className="home-folds">

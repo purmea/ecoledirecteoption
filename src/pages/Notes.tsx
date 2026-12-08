@@ -4,6 +4,7 @@ import { Streak } from '../components/Streak'
 import { averageTimeline, fmt, generalAverage, gradeStreak, groupBySubject, periodShort, isMainPeriod, periodChip, weightedAverage } from '../lib'
 import type { Grade } from '../types'
 import { Sheet } from '../components/Sheet'
+import { useSeenGrades } from '../state/seen'
 import { formatDate } from '../lib'
 import { Empty, PageHeader, SectionTitle, Segmented } from '../components/ui'
 import { SubjectBars, TrendChart } from '../components/charts'
@@ -13,6 +14,7 @@ const ALL = 'all'
 
 export function Notes() {
   const { grades, periods: apiPeriods, currentPeriod } = useData()
+  const seen = useSeenGrades()
   // Périodes de l'établissement (trimestres, semestres…). Sans information, on les déduit des notes.
   const periods = useMemo(() => apiPeriods.length ? apiPeriods
     : [...new Set(grades.map((g) => g.period))].sort().map((code, i) => ({ code, label: `Période ${i + 1}`, start: '', end: '' })), [apiPeriods, grades])
@@ -94,7 +96,7 @@ export function Notes() {
                   </header>
                   <div className="gt-notes">
                     {[...s.items].reverse().map((g) => (
-                      <button key={g.id} className={`gt-note ${tone20(on20(g))}`} onClick={() => setOpenGrade(g)} aria-label={`${g.label} : ${fmt(g.value)} sur ${g.outOf}, coefficient ${g.coef}`}>
+                      <button key={g.id} className={`gt-note ${tone20(on20(g))}`} onClick={() => { setOpenGrade(g); seen.markSeen(g.id) }} aria-label={`${g.label} : ${fmt(g.value)} sur ${g.outOf}, coefficient ${g.coef}`}>
                         <span className="gt-v">{fmt(g.value)}{g.outOf !== 20 && <small>/{g.outOf}</small>}</span>
                         {g.coef !== 1 && <span className="gt-c">×{fmt(g.coef)}</span>}
                       </button>
