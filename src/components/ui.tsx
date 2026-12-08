@@ -28,7 +28,8 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   onChange: (v: T) => void
   label: string
 }) {
-  const index = Math.max(0, options.findIndex(([k]) => k === value))
+  const found = options.findIndex(([k]) => k === value)
+  const index = Math.max(0, found)
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<number | null>(null) // position du curseur, en « cases » (0 … n-1)
   const n = options.length
@@ -48,9 +49,9 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
     if (k !== value) onChange(k)
   }
   const pos = drag ?? index
-  const shown = drag !== null ? Math.round(drag) : index
+  const shown = drag !== null ? Math.round(drag) : found
   return (
-    <div className={`tabs seg ${drag !== null ? 'dragging' : ''}`} role="tablist" aria-label={label} ref={ref}
+    <div className={`tabs seg ${drag !== null ? 'dragging' : ''} ${found < 0 && drag === null ? 'none' : ''}`} role="tablist" aria-label={label} ref={ref}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       style={{ '--n': n, '--pos': pos } as CSSProperties}>
       <span className="seg-thumb" aria-hidden="true" />

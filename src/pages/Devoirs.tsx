@@ -218,7 +218,7 @@ export function DevoirView({ id }: { id: string }) {
   if (!h) return (<><a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a><Empty>Devoir introuvable</Empty></>)
   return (
     <article className="hw-view">
-      <a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a>
+      <a href="#/devoirs" className="back plain"><Icon name="chevron" size={16} />Devoirs</a>
       <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
       {h.test && <span className="status">Évaluation</span>}
       <label className="toggle-row hw-done">

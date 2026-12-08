@@ -72,6 +72,13 @@ export function timeAgo(at: number, now = Date.now()) {
 }
 
 /** « 1er Trimestre » → « T1 », « 2ème Semestre » → « S2 » ; autre libellé : inchangé (écoles à périodes différentes). */
+/** Période « principale » (Trimestre 2, 1er semestre…) — le reste (mi-semestre, bac blanc…) va dans la rangée secondaire. */
+export const isMainPeriod = (label: string) => /^\s*(\d+\s*(er|re|e|ème|eme|ère)?\s*)?(trimestre|semestre)(\s*\d+)?\s*$/i.test(label)
+/** Raccourcit sans couper : « Bac blanc semestre 2 » → « Bac blanc S2 ». */
+export const periodChip = (label: string) => label
+  .replace(/(\d+)\s*(?:er|re|e|ème|eme|ère)?\s*(trimestre|semestre)/gi, (_, n, w) => `${w[0].toUpperCase()}${n}`)
+  .replace(/(trimestre|semestre)\s*(\d+)/gi, (_, w, n) => `${w[0].toUpperCase()}${n}`)
+  .replace(/\s+/g, ' ').trim()
 export function periodShort(label: string) {
   const a = /(\d+)\s*(?:er|re|e|ème|eme|ère)?\s*(trimestre|semestre)/i.exec(label)
   if (a) return `${a[2][0].toUpperCase()}${a[1]}`

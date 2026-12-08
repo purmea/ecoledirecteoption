@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../state/session'
 import { Streak } from '../components/Streak'
-import { averageTimeline, fmt, generalAverage, gradeStreak, groupBySubject, periodShort, weightedAverage } from '../lib'
+import { averageTimeline, fmt, generalAverage, gradeStreak, groupBySubject, periodShort, isMainPeriod, periodChip, weightedAverage } from '../lib'
 import type { Grade } from '../types'
 import { Sheet } from '../components/Sheet'
 import { formatDate } from '../lib'
@@ -16,8 +16,10 @@ export function Notes() {
   // Périodes de l'établissement (trimestres, semestres…). Sans information, on les déduit des notes.
   const periods = useMemo(() => apiPeriods.length ? apiPeriods
     : [...new Set(grades.map((g) => g.period))].sort().map((code, i) => ({ code, label: `Période ${i + 1}`, start: '', end: '' })), [apiPeriods, grades])
+  const main = periods.filter((p) => isMainPeriod(p.label))
+  const extra = periods.filter((p) => !isMainPeriod(p.label))
   const options = [
-    ...periods.map((p) => [p.code, periodShort(p.label)] as const),
+    ...main.map((p) => [p.code, periodShort(p.label)] as const),
     ...(periods.length > 1 ? [[ALL, 'Année'] as const] : []),
   ]
   const [period, setPeriod] = useState(periods.some((p) => p.code === currentPeriod) ? currentPeriod : periods.at(-1)?.code ?? ALL)
@@ -42,6 +44,14 @@ export function Notes() {
     <>
       <PageHeader title="Notes" subtitle={label} />
       {options.length > 1 && <Segmented label="Période" value={period} onChange={(v) => { setPeriod(v); setSims([]); setAdding(null) }} options={options} />}
+      {extra.length > 0 && (
+        <div className="period-chips" role="tablist" aria-label="Autres périodes" data-no-ptr>
+          {extra.map((p) => (
+            <button key={p.code} role="tab" aria-selected={period === p.code} className={`period-chip ${period === p.code ? 'on' : ''}`}
+              onClick={() => { setPeriod(p.code); setSims([]); setAdding(null) }}>{periodChip(p.label)}</button>
+          ))}
+        </div>
+      )}
 
       {list.length === 0 ? <Empty>Aucune note sur cette période</Empty> : (
         <div className="swap-in" key={period}>

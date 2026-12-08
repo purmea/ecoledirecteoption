@@ -139,6 +139,8 @@ export const demoData: SchoolData = {
     { code: 'A001', label: '1er trimestre', start: '2026-09-01', end: '2026-11-30' },
     { code: 'A002', label: '2e trimestre', start: '2026-12-01', end: '2027-03-06' },
     { code: 'A003', label: '3e trimestre', start: '2027-03-07', end: '2027-07-04' },
+    { code: 'A0CC', label: 'Contrôle continu', start: '2026-09-01', end: '2027-07-04' },
+    { code: 'A0BB', label: 'Bac blanc trimestre 2', start: '2027-01-12', end: '2027-01-16' },
   ],
   currentPeriod: 'A001',
   grades,
