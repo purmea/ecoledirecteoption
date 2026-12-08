@@ -63,7 +63,9 @@ export function Planning() {
   // Plein écran : seulement dans le navigateur (pas quand l'app est installée sur l'écran d'accueil), démo comprise.
   const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
   const doc = document as Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void }
-  const canFull = !standalone && !!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)
+  const apiFull = !!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)
+  const canFull = !standalone
+  const [howTo, setHowTo] = useState(false)
   const [full, setFull] = useState(false)
   useEffect(() => {
     const on = () => setFull(!!(doc.fullscreenElement || doc.webkitFullscreenElement))
@@ -72,6 +74,8 @@ export function Planning() {
     return () => { document.removeEventListener('fullscreenchange', on); document.removeEventListener('webkitfullscreenchange', on) }
   }, [doc])
   const toggleFull = () => {
+    // Safari sur iPhone ne laisse aucune page cacher ses barres : seule l'app ajoutée à l'écran d'accueil s'ouvre sans elles.
+    if (!apiFull) { setHowTo(true); return }
     const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void }
     if (doc.fullscreenElement || doc.webkitFullscreenElement) void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
     else void (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.())
@@ -137,8 +141,8 @@ export function Planning() {
           {canFull && (
             <button className="ed-icon small" onClick={toggleFull} aria-pressed={full} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'}>
               <Svg size={22}>{full
-                ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" strokeWidth="2" />
-                : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" strokeWidth="2" />}</Svg>
+                ? <path d="M10 14 4 20M10 14H5M10 14v5M14 10l6-6M14 10h5M14 10V5" strokeWidth="2" />
+                : <path d="M4 20 20 4M4 20h6M4 20v-6M20 4h-6M20 4v6" strokeWidth="2" />}</Svg>
             </button>
           )}
           <button className="ed-icon small" onClick={() => setAdding(true)} aria-label="Créer un cours"><Svg size={24}><path d="M12 4v16M4 12h16" strokeWidth="2.6" /></Svg></button>
@@ -185,6 +189,17 @@ export function Planning() {
 
 
       <button className="ed-reset" onClick={() => editPlan({ type: 'reset' })} disabled={!hasEdits(planEdits)}>Original</button>
+
+      <Sheet open={howTo} title="Sans les barres du navigateur" light onClose={() => setHowTo(false)}>
+        <h2 className="sheet-title">Sans les barres de Safari</h2>
+        <p className="sheet-sub">Sur iPhone, une page web ne peut pas cacher les barres de Safari. Ajoute l’app à ton écran d’accueil : elle s’ouvrira en plein écran, sans aucune barre, comme une vraie app.</p>
+        <ol className="howto">
+          <li>Touche <b>Partager</b> <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg> en bas de Safari.</li>
+          <li>Choisis <b>Sur l’écran d’accueil</b>.</li>
+          <li>Ouvre l’app depuis la nouvelle icône.</li>
+        </ol>
+        <button className="btn primary" onClick={() => setHowTo(false)}>Compris</button>
+      </Sheet>
 
       <Sheet open={actions} title="Emploi du temps" light onClose={() => setActions(false)}>
         <h2 className="sheet-title">Emploi du temps</h2>

@@ -1143,3 +1143,5 @@ input, select, textarea { font-size: max(16px, 1em); }
 /* Rond « se reconnecter » : même taille et même ligne que le rond des initiales */
 .reauth-dot { width: 44px; height: 44px; align-self: center; }
 .reauth-dot + a { align-self: center; display: grid; }
+.howto { margin: 4px 0 18px; padding-left: 20px; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.45; }
+.howto svg { vertical-align: -3px; }
