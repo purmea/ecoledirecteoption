@@ -48,11 +48,15 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
   const ih = height - m.t - m.b
   const { lo, hi, ticks } = niceDomain(points.map((p) => p.value))
   const t0 = +new Date(points[0].date)
-  const t1 = +new Date(points[points.length - 1].date)
+  const today = new Date().toISOString().slice(0, 10)
+  const lastDate = points[points.length - 1].date
+  // L'axe va jusqu'à aujourd'hui : après la dernière note, la moyenne reste la même (trait pointillé)
+  const toToday = today > lastDate.slice(0, 10)
+  const t1 = +new Date(toToday ? today : lastDate)
   const x = (d: string) => m.l + (t1 === t0 ? iw / 2 : ((+new Date(d) - t0) / (t1 - t0)) * iw)
   const y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * ih
   const last = points[points.length - 1]
-  const xLabels = [points[0], points[Math.floor((points.length - 1) / 2)], last]
+  const xLabels = [points[0], points[Math.floor((points.length - 1) / 2)], toToday ? { date: today, value: last.value } : last]
     .filter((p, i, a) => a.findIndex((q) => q.date === p.date) === i)
 
   const nearest = (clientX: number, el: Element) => {
@@ -84,16 +88,17 @@ export function TrendChart({ points, label, tone }: { points: { date: string; va
         ))}
         {xLabels.map((p, i) => (
           <text key={p.date} className="axis" x={x(p.date)} y={height - 6}
-            textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>{formatDate(p.date)}</text>
+            textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>{toToday && p.date === today ? 'Auj.' : formatDate(p.date)}</text>
         ))}
         {points.slice(1).map((p, i) => {
           const d = p.value - points[i].value
           return <path key={p.date} className={`seg draw ${Math.abs(d) < 0.005 ? 'flat' : d > 0 ? 'up' : 'down'}`} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
             d={`M${x(points[i].date).toFixed(1)},${y(points[i].value).toFixed(1)}L${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`} />
         })}
+        {toToday && <path className="seg rest" d={`M${x(last.date).toFixed(1)},${y(last.value).toFixed(1)}L${x(today).toFixed(1)},${y(last.value).toFixed(1)}`} />}
         {a && <line className="crosshair" x1={x(a.date)} x2={x(a.date)} y1={m.t} y2={m.t + ih} />}
-        <circle className={`series-dot after-draw ${tone ?? ''}`} cx={x((a ?? last).date)} cy={y((a ?? last).value)} r={4.5} />
-        {!a && <text className="direct-label after-draw" x={x(last.date) + 9} y={y(last.value)} dy="0.32em">{fmt(last.value)}</text>}
+        <circle className={`series-dot after-draw ${tone ?? ''}`} cx={a ? x(a.date) : x(toToday ? today : last.date)} cy={y((a ?? last).value)} r={4.5} />
+        {!a && <text className="direct-label after-draw" x={x(toToday ? today : last.date) + 9} y={y(last.value)} dy="0.32em">{fmt(last.value)}</text>}
       </svg>
       {a && (
         <div className="tooltip" style={{ left: Math.min(Math.max(x(a.date), 60), width - 60), top: Math.max(0, y(a.value) - 58) }}>

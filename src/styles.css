@@ -1233,3 +1233,6 @@ input, select, textarea { font-size: max(16px, 1em); }
 .tabs.seg.multi.dragging .seg-thumb { transform: translate(calc(100% * var(--pos)), calc(100% * var(--row))) scale(0.97); }
 .gt-sim-avg b { font-size: 22px; }
 .chart .seg.flat { stroke: var(--text); opacity: 0.55; }
+.chart .seg.flat { stroke: var(--accent); opacity: 1; }
+.chart .seg.rest { stroke: var(--accent); stroke-dasharray: 2 5; opacity: 0.8; }
+.tabs.seg.multi button { padding: 5px 4px; font-size: 13px; line-height: 1.1; }
