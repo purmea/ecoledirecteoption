@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { demoData, demoMessageDetails } from '../data/demo'
+import { demoFile, demoData, demoMessageDetails } from '../data/demo'
 import { applyEdits, EMPTY_PLAN, reducePlan, type PlanAction, type PlanEdits } from '../planning/edits'
 import type { Homework, Lesson, MessageDetail, SchoolData } from '../types'
 import { fetchHomeworkDays, downloadFile as edDownload, displayedMonday, fetchAll, fetchLessonsFor, fetchMessageDetail, isoDate, login as edLogin, answerQcm, setHomeworkDone, type DeviceTrust, type Qcm, type Session } from '../api/ecoledirecte'
@@ -349,9 +349,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [mode])
 
   const download = useCallback(async (id: number) => {
-    if (mode === 'demo' || !session.current) throw new Error('Pas de pièce jointe en mode démo.')
+    if (mode === 'demo' || !session.current) {
+      // Démo : même écran d'aperçu, avec une fiche générée.
+      const name = [...(data?.homework ?? [])].flatMap((h) => h.files ?? []).find((f) => f.id === id)?.name ?? 'Document.png'
+      return demoFile(name)
+    }
     return edDownload(session.current.session, id)
-  }, [mode])
+  }, [mode, data])
 
   const loadPastHomework = useCallback(async (dates: string[]) => {
     if (mode === 'demo' || !session.current) {

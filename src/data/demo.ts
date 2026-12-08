@@ -69,13 +69,41 @@ const lessons: Lesson[] = [
   { id: 'l15', day: 4, start: '10:15', end: '12:15', subject: 'Physique-Chimie', room: 'Labo 1', teacher: 'M. Moreau' },
 ]
 
+/** Prochains jours de cours (lundi → vendredi) à partir d'aujourd'hui : la démo reste toujours à jour. */
+function nextSchoolDays(n: number) {
+  const out: string[] = []
+  const d = new Date()
+  while (out.length < n) {
+    d.setDate(d.getDate() + 1)
+    if (d.getDay() !== 0 && d.getDay() !== 6) out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+  }
+  return out
+}
+const [j1, j2, j3, j4, j5] = nextSchoolDays(5)
 const homework: Homework[] = [
-  { id: 'h1', subject: 'Mathématiques', title: 'Exercices 12 à 15 p. 84', due: '2026-11-10', done: false },
-  { id: 'h2', subject: 'Français', title: 'Lire le chapitre 3 du Horla', due: '2026-11-11', done: false },
-  { id: 'h3', subject: 'Anglais', title: 'Apprendre le vocabulaire unit 4', due: '2026-11-12', done: true },
-  { id: 'h4', subject: 'SVT', test: true, title: 'Évaluation — génétique', due: '2026-11-13', done: false },
-  { id: 'h5', subject: 'Histoire-Géo', title: 'Fiche de révision — 1ère GM', due: '2026-11-17', done: false },
+  { id: 'h1', subject: 'Mathématiques', title: 'Exercices 12 à 15 p. 84', due: j1, done: false, files: [{ id: 9001, name: 'Exercices-chapitre-5.png', size: 48_000 }] },
+  { id: 'h2', subject: 'Français', title: 'Lire le chapitre 3 du Horla', due: j1, done: false },
+  { id: 'h3', subject: 'Anglais', title: 'Apprendre le vocabulaire unit 4', due: j2, done: true },
+  { id: 'h4', subject: 'SVT', test: true, title: 'Évaluation — génétique', due: j3, done: false, files: [{ id: 9002, name: 'Fiche-genetique.png', size: 52_000 }] },
+  { id: 'h5', subject: 'Histoire-Géo', title: 'Fiche de révision — 1ère GM', due: j4, done: false },
+  { id: 'h6', subject: 'Physique-Chimie', title: 'Compte rendu du TP sur les circuits', due: j5, done: false },
 ]
+
+/** Pièce jointe de démo : une fiche dessinée à la volée (image PNG). */
+export async function demoFile(name: string): Promise<Blob> {
+  const c = document.createElement('canvas')
+  c.width = 1240; c.height = 1754
+  const g = c.getContext('2d')!
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = '#1f5ea5'; g.fillRect(0, 0, c.width, 160)
+  g.fillStyle = '#fff'; g.font = 'bold 56px sans-serif'; g.fillText(name.replace(/\.png$/, '').replace(/-/g, ' '), 70, 105)
+  g.fillStyle = '#222'; g.font = '38px sans-serif'
+  for (let i = 0; i < 14; i++) {
+    g.fillText(`${i + 1}. ${['Lis l’énoncé.', 'Fais le schéma.', 'Justifie ta réponse.', 'Vérifie les unités.'][i % 4]}`, 70, 280 + i * 95)
+    g.strokeStyle = '#e3e6ec'; g.beginPath(); g.moveTo(70, 305 + i * 95); g.lineTo(1170, 305 + i * 95); g.stroke()
+  }
+  return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'))
+}
 
 const messages: Message[] = [
   { id: 'm1', subject: 'Sortie au musée d’Orsay — autorisation', from: 'Mme PETIT Claire', date: '2026-11-09 08:12:00', read: false, hasFiles: true },

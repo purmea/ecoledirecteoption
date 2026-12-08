@@ -60,6 +60,22 @@ const Svg = ({ children, size = 26 }: { children: React.ReactNode; size?: number
 export function Planning() {
   const { editPlan, planEdits, refresh, refreshing, applyPlan, loadWeek } = useSession()
   const [view, setView] = useState<View>('day')
+  // Plein écran : seulement dans le navigateur (pas quand l'app est installée sur l'écran d'accueil), démo comprise.
+  const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
+  const doc = document as Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void }
+  const canFull = !standalone && !!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const on = () => setFull(!!(doc.fullscreenElement || doc.webkitFullscreenElement))
+    document.addEventListener('fullscreenchange', on)
+    document.addEventListener('webkitfullscreenchange', on)
+    return () => { document.removeEventListener('fullscreenchange', on); document.removeEventListener('webkitfullscreenchange', on) }
+  }, [doc])
+  const toggleFull = () => {
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void }
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
+    else void (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.())
+  }
   const [date, setDate] = useState(() => new Date())
   const [menu, setMenu] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -118,6 +134,13 @@ export function Planning() {
         <button className="ed-icon" onClick={() => setMenu(true)} aria-label="Menu"><Svg size={30}><path d="M3 6h18M3 12h18M3 18h18" strokeWidth="2" /></Svg></button>
         <h1>Emploi du temps</h1>
         <div className="ed-actions">
+          {canFull && (
+            <button className="ed-icon small" onClick={toggleFull} aria-pressed={full} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'}>
+              <Svg size={22}>{full
+                ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" strokeWidth="2" />
+                : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" strokeWidth="2" />}</Svg>
+            </button>
+          )}
           <button className="ed-icon small" onClick={() => setAdding(true)} aria-label="Créer un cours"><Svg size={24}><path d="M12 4v16M4 12h16" strokeWidth="2.6" /></Svg></button>
           <button className="ed-icon" onClick={() => setActions(true)} aria-label="Modifier l’emploi du temps">
             <svg viewBox="0 0 32 32" width="30" height="30" fill="currentColor" aria-hidden="true"><circle cx="16" cy="7" r="3.6" /><path d="M9.5 17.5c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2z" /><circle cx="6.5" cy="22" r="3" /><path d="M1.5 29c0-2.6 2.2-4.2 5-4.2s5 1.6 5 4.2z" /><circle cx="25.5" cy="22" r="3" /><path d="M20.5 29c0-2.6 2.2-4.2 5-4.2s5 1.6 5 4.2z" /><path d="M13.5 22.5l2.5 2.5 2.5-2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
