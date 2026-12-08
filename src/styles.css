@@ -1289,3 +1289,8 @@ button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer
 .sheet { overscroll-behavior: contain; }
 .sheet-backdrop { touch-action: none; }
 html, body { overscroll-behavior: none; }
+.nav { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.nav.dragging .nav-pill { transition: none !important; }
+.nav.dragging .nav-item[aria-current='page'] { color: var(--muted); font-weight: 500; }
+.nav.dragging .nav-item[data-lit] { color: var(--text); font-weight: 600; }
+.nav a { -webkit-user-drag: none; -webkit-touch-callout: none; }

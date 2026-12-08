@@ -50,7 +50,8 @@ export function Accueil() {
   const [openGrade, setOpenGrade] = useState<Grade | null>(null)
   const periodGrades = grades.filter((g) => g.period === currentPeriod)
   const avg = generalAverage(periodGrades)
-  const trend = averageTimeline(periodGrades)
+  // Graphique de l'accueil : toute l'année
+  const trend = averageTimeline(grades)
   const delta = trend.length > 1 ? trend[trend.length - 1].value - trend[trend.length - 2].value : null
   const latest = [...grades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3)
 
