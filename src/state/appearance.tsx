@@ -31,7 +31,7 @@ export const ACCENTS: { id: Exclude<Accent, 'perso'>; label: string; l: string; 
   { id: 'jaune', label: 'Jaune', l: '#ffc61a', d: '#ffc61a' },
   { id: 'vert', label: 'Vert', l: '#12c93a', d: '#12c93a' },
   { id: 'turquoise', label: 'Turquoise', l: '#14d4e8', d: '#14d4e8' },
-  { id: 'bleu', label: 'Bleu', l: '#1d6bff', d: '#1d6bff' },
+  { id: 'bleu', label: 'Bleu', l: '#0a5cff', d: '#0a5cff' },
   { id: 'violet', label: 'Violet', l: '#6a12ff', d: '#6a12ff' },
   { id: 'rose', label: 'Rose', l: '#e0197f', d: '#e0197f' },
   { id: 'blanc', label: 'Blanc', l: '#1a1a22', d: '#ffffff' },
