@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Lesson } from '../types'
 import { DAYS } from '../lib'
 import { useSession } from '../state/session'
+import { Sheet } from './Sheet'
 
 const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -60,6 +61,7 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
     .map((l) => ({ lesson: l, days: l.day + 7 - day }))
   const next3 = [...thisWeek, ...following].slice(0, 3)
 
+  const [shown, setShown] = useState<{ l: Lesson; when: string } | null>(null)
   if (!current && next3.length === 0) return null
 
   const first = next3[0]
@@ -69,7 +71,9 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
     : day <= 4 && active.some((l) => l.day === day) ? 'Fini pour aujourd’hui' : 'Pas cours aujourd’hui'
 
   return (
-    <div className="now">
+    <>
+    <div className="now" role="button" tabIndex={0}
+      onClick={() => setShown(current ? { l: current, when: 'En cours' } : { l: next3[0].lesson, when: when(next3[0], day) })}>
       <span className="now-eyebrow">{current && <i className="live" />}{headline}</span>
       {current && (
         <>
@@ -85,7 +89,7 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
           <h3 className="now-next">À suivre</h3>
           <ul className="now-list">
             {next3.map((u) => (
-              <li key={`${u.days}-${u.lesson.id}`}>
+              <li key={`${u.days}-${u.lesson.id}`} onClick={(e) => { e.stopPropagation(); setShown({ l: u.lesson, when: when(u, day) }) }}>
                 <span className="now-when">{when(u, day)}</span>
                 <span className="grow">
                   <strong>{u.lesson.subject}</strong>
@@ -97,5 +101,20 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
         </>
       )}
     </div>
+    <Sheet open={!!shown} title="Cours" light onClose={() => setShown(null)}>
+      {shown && (
+        <div className="lesson-peek">
+          <span className="eyebrow">{shown.when}</span>
+          <h2 className="sheet-title">{shown.l.subject}</h2>
+          <dl>
+            <div><dt>Horaire</dt><dd>{shown.l.start} – {shown.l.end}</dd></div>
+            <div><dt>Durée</dt><dd>{dur(toMin(shown.l.end) - toMin(shown.l.start))}</dd></div>
+            {shown.l.room && <div><dt>Salle</dt><dd>{shown.l.room}</dd></div>}
+            {shown.l.teacher && <div><dt>Professeur</dt><dd>{shown.l.teacher}</dd></div>}
+          </dl>
+        </div>
+      )}
+    </Sheet>
+    </>
   )
 }
