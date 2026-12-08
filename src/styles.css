@@ -1280,3 +1280,7 @@ button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer
 .home-fit .list.tests > li { padding-top: 4px; padding-bottom: 4px; }
 .home-fit .list.tests > li::after { display: none; }
 .home-fit .home-folds > .fold:first-child .fold-head { margin-top: 10px; }
+.home-fit .list.tests { display: grid; gap: 8px; }
+.home-fit .list.tests > li { padding: 0; border: 0; }
+.test-line { padding: 14px 16px; border-radius: 16px; background: var(--fill); }
+.test-line strong, .test-line .days-left { font-size: 20px; }
