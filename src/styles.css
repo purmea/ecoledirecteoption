@@ -1167,3 +1167,4 @@ input, select, textarea { font-size: max(16px, 1em); }
 .seg-thumb { background: var(--accent); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent); }
 .tabs.seg button.lit { color: var(--on-accent); font-weight: 600; }
 .tabs.seg button { padding: 6px 2px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs.seg::before { display: none; }
