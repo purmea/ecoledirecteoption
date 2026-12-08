@@ -8,7 +8,6 @@ import { Avatar, useMyProfile } from '../profile/useMyProfile'
 import { displayedMonday, isoDate } from '../api/ecoledirecte'
 import { NowCard } from '../components/NowCard'
 import { CountUp } from '../fx'
-import { useHomeworkCheck } from '../hooks/useHomeworkCheck'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useState } from 'react'
 import { Sheet } from '../components/Sheet'
@@ -41,7 +40,6 @@ export function Accueil() {
   const { mode, applyPlan, expired } = useSession()
   const reauth = useReauthUi()
   const me = useMyProfile()
-  const onCheck = useHomeworkCheck()
   const tests = useTests()
   const todayIso = new Date().toISOString().slice(0, 10)
   const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && tests.isTest(h))
@@ -52,7 +50,6 @@ export function Accueil() {
   const avg = generalAverage(periodGrades)
   const trend = averageTimeline(periodGrades)
   const delta = trend.length > 1 ? trend[trend.length - 1].value - trend[trend.length - 2].value : null
-  const todo = homework.filter((h) => !h.done).sort((a, b) => a.due.localeCompare(b.due))
   const latest = [...grades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3)
 
 
@@ -102,44 +99,23 @@ export function Accueil() {
         </div>
       )}
 
-      <div className="home-folds">
-      {upcomingTests.length > 0 && (
-        <Fold id="tests" title="Contrôles à venir">
-          <ul className="list tests">
-            {upcomingTests.map((h) => {
-              const n = daysLeft(h.due)
-              return (
-                <li key={h.id}>
-                  <a href={`#/devoirs/${h.id}`} className="todo-link">
-                    <div className="grow"><strong>{h.subject}</strong><small className="clamp">{h.title}</small></div>
-                    <span className={`days-left ${n <= 2 ? 'soon' : ''}`}>{n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : `J-${n}`}</span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        </Fold>
-      )}
-      <Fold id="todo" title="Devoirs à faire">
-      {todo.length === 0 ? <Empty>Tout est fait</Empty> : (
-        <ul className="list todo">
-          {todo.slice(0, 6).map((h) => (
-            <li key={h.id}>
-              <button className="check" onClick={() => onCheck(h.id, h.due, h.done)} aria-label="Marquer comme fait" aria-pressed={false}>
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
-              </button>
-              <a href="#/devoirs" className="todo-link">
-                <div className="grow">
-                  <strong>{h.subject}{h.test && <span className="status">Éval</span>}</strong>
-                  <small className="clamp">{h.title}</small>
-                </div>
-                <span className="muted small nowrap">{formatDate(h.due, { weekday: 'short', day: 'numeric' })}</span>
+      <SectionTitle>Contrôles à venir</SectionTitle>
+      {upcomingTests.length === 0 ? <Empty>Aucun contrôle prévu</Empty> : (
+        <div className="notes-row tests-row">
+          {upcomingTests.slice(0, 3).map((h) => {
+            const n = daysLeft(h.due)
+            return (
+              <a key={h.id} href={`#/devoirs/${h.id}`} className={`note-tile test-tile ${n <= 2 ? 'soon' : ''}`}>
+                <strong>{n === 0 ? 'Auj.' : n === 1 ? 'Dem.' : <>J-{n}</>}</strong>
+                <span className="note-subject">{h.subject}</span>
+                <small>{formatDate(h.due, { weekday: 'short', day: 'numeric' })}</small>
               </a>
-            </li>
-          ))}
-        </ul>
+            )
+          })}
+        </div>
       )}
-      </Fold>
+
+      <div className="home-folds">
 
       {incidents.length > 0 && (
         <Fold id="vie" title="Vie scolaire">
