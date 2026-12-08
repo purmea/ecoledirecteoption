@@ -43,9 +43,10 @@ export function Devoirs() {
   }, [upcoming, past, showPast])
   const onCheck = useHomeworkCheck()
   const stripRef = useRef<HTMLDivElement>(null)
+  const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null)
   // Effet élastique aux bouts de la barre des jours : plus on tire, plus ça résiste, puis ça revient.
   useEffect(() => {
-    const el = stripRef.current
+    const el = stripEl
     if (!el) return
     let x0 = 0, y0 = 0, base = 0, pulling = false, lock: 'x' | 'y' | null = null
     const rubber = (d: number) => { const w = el.clientWidth; return Math.sign(d) * (1 - 1 / (Math.abs(d) * 0.55 / w + 1)) * w }
@@ -73,7 +74,7 @@ export function Devoirs() {
     el.addEventListener('touchmove', move, { passive: false })
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end)
     return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
-  }, [])
+  }, [stripEl])
 
   // Jours qui ont des devoirs (triés), avec le nombre restant à faire pour chacun.
   const days = useMemo(() => {
@@ -152,7 +153,7 @@ export function Devoirs() {
       {days.length === 0 ? <Empty>Aucun devoir</Empty> : (
         <>
           <div className="day-strip-row">
-          <div className="day-strip" ref={stripRef} role="tablist" aria-label="Jour">
+          <div className="day-strip" ref={(n) => { stripRef.current = n; setStripEl(n) }} role="tablist" aria-label="Jour">
               <button className={`past-toggle strip-arrow ${showPast ? 'on' : ''}`} onClick={togglePast} aria-pressed={showPast}
                 aria-label={showPast ? 'Masquer les jours précédents' : 'Voir les jours précédents (semaine dernière)'}>
                 {showPast && !past && !pastErr ? <span className="spinner small" /> : <Icon name="chevron" size={18} />}

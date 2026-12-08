@@ -84,7 +84,7 @@ export function periodShort(label: string) {
 /** Devoirs restants pour le prochain jour de cours qui a des devoirs (demain, ou lundi le vendredi…). */
 export function homeworkForTomorrow(homework: { due: string; done: boolean }[], now = new Date()) {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  const next = homework.filter((h) => h.due > today).map((h) => h.due).sort()[0]
+  const next = homework.filter((h) => h.due > today && !h.done).map((h) => h.due).sort()[0]
   return next ? homework.filter((h) => !h.done && h.due === next).length : 0
 }
 
