@@ -8,6 +8,7 @@ import { Empty, PageHeader } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { useSession } from '../state/session'
 import { haptic, toast } from '../fx'
+import { useTests } from '../state/tests'
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const mondayOf = (isoDate: string) => {
@@ -225,11 +226,15 @@ export function DevoirView({ id }: { id: string }) {
   const [viewer, setViewer] = useState<{ url: string; name: string; type: string; blob: Blob } | null>(null)
   useEffect(() => () => { if (viewer) URL.revokeObjectURL(viewer.url) }, [viewer])
   if (!h) return (<><a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a><Empty>Devoir introuvable</Empty></>)
+  const tests = useTests()
   return (
     <article className="hw-view">
       <a href="#/devoirs" className="back plain"><Icon name="chevron" size={16} />Devoirs</a>
       <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
-      {h.test && <span className="status">Évaluation</span>}
+      <label className="toggle-row hw-done">
+        <span className="grow"><span>Contrôle</span><small>{h.test ? 'Indiqué par le prof' : tests.guessed(h) ? 'Détecté dans la consigne' : 'À activer si c’est une évaluation'}</small></span>
+        <input type="checkbox" role="switch" className="switch" checked={tests.isTest(h)} onChange={(e) => tests.setTest(h, e.target.checked)} />
+      </label>
       <label className="toggle-row hw-done">
         <span className="grow"><span>Fait</span></span>
         <input type="checkbox" role="switch" className="switch" checked={h.done} onChange={() => onCheck(h.id, h.due, h.done)} />

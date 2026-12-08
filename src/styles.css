@@ -1256,3 +1256,6 @@ button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer
 .chart .compare text { fill: var(--muted); font-size: 11px; }
 .best-subj { display: inline-grid; place-items: center; margin-left: 6px; color: #ffb800; vertical-align: -2px; }
 .best-subj svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.days-left { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.days-left.soon { background: var(--accent); color: var(--on-accent); }
+.list.tests .todo-link { display: flex; align-items: center; gap: 10px; width: 100%; color: inherit; text-decoration: none; }

@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { Sheet } from '../components/Sheet'
 import { GradeDetail } from './Notes'
 import type { Grade } from '../types'
+import { useTests } from '../state/tests'
 import type { ReactNode } from 'react'
 
 /** Section repliable de l'accueil : titre + chevron ; l'état ouvert/fermé est gardé même après fermeture de l'app. */
@@ -41,6 +42,11 @@ export function Accueil() {
   const reauth = useReauthUi()
   const me = useMyProfile()
   const onCheck = useHomeworkCheck()
+  const tests = useTests()
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && tests.isTest(h))
+    .sort((a, b) => a.due.localeCompare(b.due))
+  const daysLeft = (d: string) => Math.round((+new Date(d.slice(0, 10) + 'T12:00') - +new Date(todayIso + 'T12:00')) / 864e5)
   const [openGrade, setOpenGrade] = useState<Grade | null>(null)
   const periodGrades = grades.filter((g) => g.period === currentPeriod)
   const avg = generalAverage(periodGrades)
@@ -97,6 +103,23 @@ export function Accueil() {
       )}
 
       <div className="home-folds">
+      {upcomingTests.length > 0 && (
+        <Fold id="tests" title="Contrôles à venir">
+          <ul className="list tests">
+            {upcomingTests.map((h) => {
+              const n = daysLeft(h.due)
+              return (
+                <li key={h.id}>
+                  <a href={`#/devoirs/${h.id}`} className="todo-link">
+                    <div className="grow"><strong>{h.subject}</strong><small className="clamp">{h.title}</small></div>
+                    <span className={`days-left ${n <= 2 ? 'soon' : ''}`}>{n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : `J-${n}`}</span>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </Fold>
+      )}
       <Fold id="todo" title="Devoirs à faire">
       {todo.length === 0 ? <Empty>Tout est fait</Empty> : (
         <ul className="list todo">
