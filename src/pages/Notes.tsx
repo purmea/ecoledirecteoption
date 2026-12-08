@@ -28,7 +28,15 @@ export function Notes() {
   const [openGrade, setOpenGrade] = useState<Grade | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [draft, setDraft] = useState({ value: '', coef: '1' })
-  const list = period === ALL ? grades : grades.filter((g) => g.period === period)
+  // Vraies notes de la période : code exact d'École Directe ; pour une sous-période sans code propre sur les notes, on prend ses dates.
+  const list = useMemo(() => {
+    if (period === ALL) return grades
+    const p = periods.find((x) => x.code === period)
+    if (!p || isMainPeriod(p.label)) return grades.filter((g) => g.period === period || g.periodCode === period)
+    const exact = grades.filter((g) => g.periodCode === p.code)
+    if (exact.length || !p.start || !p.end) return exact
+    return grades.filter((g) => g.date.slice(0, 10) >= p.start.slice(0, 10) && g.date.slice(0, 10) <= p.end.slice(0, 10))
+  }, [grades, periods, period])
   const subjects = groupBySubject(list).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'))
   const avg = generalAverage(list)
   const simAvg = sims.length ? generalAverage([...list, ...sims]) : null

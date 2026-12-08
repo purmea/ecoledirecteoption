@@ -16,6 +16,8 @@ export interface Period {
 export interface Grade {
   id: string
   period: string // Period.code
+  /** Code de période complet donné par École Directe (peut viser une sous-période). */
+  periodCode?: string
   subject: string
   label: string
   value: number

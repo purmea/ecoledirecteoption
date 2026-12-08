@@ -144,6 +144,7 @@ async function fetchGrades(s: Session) {
     grades.push({
       id: String(n.id),
       period: n.codePeriode.slice(0, 4),
+      periodCode: n.codePeriode,
       subject: prettySubject(n.libelleMatiere),
       label: n.devoir || 'Évaluation',
       value,
