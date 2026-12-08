@@ -1130,3 +1130,6 @@ input, select, textarea { font-size: max(16px, 1em); }
   background: color-mix(in srgb, var(--text) 92%, transparent); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / .3); animation: reauth-in .35s cubic-bezier(.2,.9,.25,1) both; white-space: nowrap; }
 .reauth-banner b { color: var(--accent); }
 @keyframes reauth-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+.reauth-banner { touch-action: none; transition: transform .2s cubic-bezier(.2,.9,.25,1), opacity .2s; }
+.reauth-banner.dragging { transition: none; }
