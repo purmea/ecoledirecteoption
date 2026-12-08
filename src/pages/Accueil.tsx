@@ -1,4 +1,6 @@
 import { useData, useSession } from '../state/session'
+import { reauthUi, useReauthUi } from '../state/reauthUi'
+import { Icon } from '../components/Icon'
 import { averageTimeline, fmt, formatDate, generalAverage, greeting } from '../lib'
 import { Empty, SectionTitle } from '../components/ui'
 import { Sparkline } from '../components/charts'
@@ -12,7 +14,8 @@ const KIND = { absence: 'Absence', retard: 'Retard', punition: 'Punition', sanct
 
 export function Accueil() {
   const { student, grades, lessons, homework, currentPeriod, incidents = [] } = useData()
-  const { mode, applyPlan } = useSession()
+  const { mode, applyPlan, expired } = useSession()
+  const reauth = useReauthUi()
   const me = useMyProfile()
   const onCheck = useHomeworkCheck()
   const periodGrades = grades.filter((g) => g.period === currentPeriod)
@@ -34,6 +37,11 @@ export function Accueil() {
           </p>
           <h1>{greeting()} {student.firstName}</h1>
         </div>
+        {expired && reauth.dismissed && (
+          <button className="reauth-dot" onClick={() => reauthUi.set({ open: true })} aria-label="Session expirée : se reconnecter">
+            <Icon name="key" size={18} />
+          </button>
+        )}
         <a href="#/profil" aria-label="Mon profil"><Avatar profile={me} initials={`${student.firstName[0]}${student.lastName[0] ?? ''}`} size={44} /></a>
       </header>
 
