@@ -579,9 +579,9 @@ small { display: block; font-size: 13px; color: var(--muted); }
 }
 .toast-ico { flex: none; width: 26px; height: 26px; display: grid; place-items: center; }
 .toast-ico svg { width: 26px; height: 26px; }
-.toast-ico .bg { fill: #30d158; transform-origin: center; animation: ico-pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 0.12s both; }
+.toast-ico .bg { fill: var(--accent); transform-origin: center; animation: ico-pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 0.12s both; }
 .toast-ico.ico-link .bg { fill: #0a84ff; }
-.toast-ico .tick, .toast-ico .stroke { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.toast-ico .tick, .toast-ico .stroke { fill: none; stroke: var(--on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .toast-ico .tick { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tick 0.38s cubic-bezier(0.65, 0, 0.35, 1) 0.38s forwards; }
 .toast-ico .stroke { stroke-width: 1.9; transform: scale(0.62); transform-origin: center; }
 .toast-ico .party { font-size: 22px; animation: ico-pop 0.55s cubic-bezier(0.3, 1.9, 0.5, 1) 0.15s both; }
@@ -1147,3 +1147,11 @@ input, select, textarea { font-size: max(16px, 1em); }
 .howto svg { vertical-align: -3px; }
 [data-gradecolors=off] .gt-note.good, [data-gradecolors=off] .gt-note.low { background: color-mix(in srgb, var(--text) 7%, transparent); }
 [data-gradecolors=off] .gt-avg.good, [data-gradecolors=off] .gt-avg.low, [data-gradecolors=off] .gd-hero.good strong, [data-gradecolors=off] .gd-hero.low strong, [data-gradecolors=off] .score.low { color: var(--text); }
+.wheels { position: relative; display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 8px; padding: 0 12px; border-radius: 14px; background: var(--fill); }
+.wheels::before { content: ''; position: absolute; left: 10px; right: 10px; top: 50%; height: 36px; transform: translateY(-50%); border-radius: 10px; background: color-mix(in srgb, var(--text) 8%, transparent); pointer-events: none; }
+.wheel { position: relative; width: 72px; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel-pad { height: 72px; }
+.wheel-item { height: 36px; display: grid; place-items: center; scroll-snap-align: center; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer; }
+.wheel-item.on { color: var(--text); font-weight: 600; }
+.wheel-sep { font-size: 22px; }

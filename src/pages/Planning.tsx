@@ -82,7 +82,7 @@ export function Planning() {
     else void (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.())
   }
   const { ui } = useAppearance()
-  const [date, setDate] = useState(() => { const n = new Date(); return ui.nextDay && n.getHours() >= ui.nextDayHour ? addDays(n, 1) : n })
+  const [date, setDate] = useState(() => { const n = new Date(); return ui.nextDay && n.getHours() * 60 + n.getMinutes() >= ui.nextDayHour * 60 + ui.nextDayMin ? addDays(n, 1) : n })
   const [menu, setMenu] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)

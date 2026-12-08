@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData, useSession } from '../state/session'
 import { PageHeader, SectionTitle, Segmented } from '../components/ui'
 import { ACCENTS, THEMES, useAppearance } from '../state/appearance'
@@ -69,14 +69,16 @@ export function Profil() {
       <Toggle label="Confettis" hint="Quand tous les devoirs sont faits" on={ui.confetti} onChange={(v) => setUi({ confetti: v })} />
       <Toggle label="Noms sous les icônes" hint="Libellés de la barre du bas" on={ui.navLabels} onChange={(v) => setUi({ navLabels: v })} />
       <Toggle label="Couleurs des notes" hint="Vert, gris ou rouge selon la note" on={ui.gradeColors} onChange={(v) => setUi({ gradeColors: v })} />
-      <Toggle label="Planning : jour suivant le soir" hint={`Affiche demain à partir de ${ui.nextDayHour} h`} on={ui.nextDay} onChange={(v) => setUi({ nextDay: v })} />
+      <Toggle label="Planning : jour suivant le soir" hint={`Affiche demain à partir de ${ui.nextDayHour} h ${String(ui.nextDayMin).padStart(2, '0')}`} on={ui.nextDay} onChange={(v) => setUi({ nextDay: v })} />
       {ui.nextDay && (
-        <label className="field">
+        <div className="field">
           <span>À partir de</span>
-          <select className="select" value={ui.nextDayHour} onChange={(e) => setUi({ nextDayHour: Number(e.target.value) })}>
-            {Array.from({ length: 12 }, (_, i) => i + 12).map((h) => <option key={h} value={h}>{h} h 00</option>)}
-          </select>
-        </label>
+          <div className="wheels">
+            <Wheel label="Heure" values={Array.from({ length: 24 }, (_, i) => i)} value={ui.nextDayHour} onChange={(v) => setUi({ nextDayHour: v })} />
+            <b className="wheel-sep">:</b>
+            <Wheel label="Minutes" values={Array.from({ length: 12 }, (_, i) => i * 5)} value={ui.nextDayMin} onChange={(v) => setUi({ nextDayMin: v })} />
+          </div>
+        </div>
       )}
       </Group>
 
@@ -139,5 +141,33 @@ function Group({ title, meta, open, children }: { title: string; meta?: ReactNod
       </summary>
       <div className="group-body">{children}</div>
     </details>
+  )
+}
+
+const ROW = 36
+function Wheel({ label, values, value, onChange }: { label: string; values: number[]; value: number; onChange: (v: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const timer = useRef<number>(0)
+  useEffect(() => {
+    const el = ref.current; const i = values.indexOf(value)
+    if (el && i >= 0 && Math.round(el.scrollTop / ROW) !== i) el.scrollTop = i * ROW
+  }, [value, values])
+  const onScroll = () => {
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      const el = ref.current; if (!el) return
+      const v = values[Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / ROW)))]
+      if (v !== value) onChange(v)
+    }, 120)
+  }
+  return (
+    <div className="wheel" ref={ref} onScroll={onScroll} role="listbox" aria-label={label} data-no-ptr>
+      <div className="wheel-pad" />
+      {values.map((v) => (
+        <div key={v} className={`wheel-item ${v === value ? 'on' : ''}`} role="option" aria-selected={v === value}
+          onClick={() => ref.current?.scrollTo({ top: values.indexOf(v) * ROW, behavior: 'smooth' })}>{String(v).padStart(2, '0')}</div>
+      ))}
+      <div className="wheel-pad" />
+    </div>
   )
 }
