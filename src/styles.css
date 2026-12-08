@@ -1208,3 +1208,6 @@ input, select, textarea { font-size: max(16px, 1em); }
 .lesson-peek .peek-subject { display: inline-block; margin: 6px 0 4px; padding: 6px 14px; border: 2px solid var(--accent); border-radius: 12px; color: var(--accent); }
 .lesson-peek dd { color: var(--accent); }
 .home-fit .home-folds > .fold:first-child .fold-head { margin-top: 32px; }
+.home-folds .fold + .fold .fold-head { margin-top: 0; }
+.home-folds .fold.open { flex: 0 1 auto; }
+.home-folds .fold.open .fold-body > div .list > li:last-child { border-bottom: 0; }
