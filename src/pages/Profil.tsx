@@ -40,7 +40,7 @@ export function Profil() {
           {ACCENTS.map((a) => (
             <button key={a.id} role="radio" aria-checked={accent === a.id} className="accent-dot" onClick={() => setAccent(a.id)}>
               <span style={{ background: appColors.dark ? a.d : a.l }} />
-              {a.label}
+              {a.id === 'blanc' ? (appColors.dark ? 'Blanc' : 'Noir') : a.label}
             </button>
           ))}
           <button role="radio" aria-checked={accent === 'perso'} className="accent-dot" onClick={() => setAccent('perso')}>

@@ -26,14 +26,14 @@ export const THEMES: { id: Exclude<Theme, 'perso'>; label: string; bg: string; f
 
 /** Couleurs d'accent : version pour fond clair (l) et pour fond sombre (d), contrastes validés. */
 export const ACCENTS: { id: Exclude<Accent, 'perso'>; label: string; l: string; d: string }[] = [
-  { id: 'rouge', label: 'Rouge', l: '#e5102e', d: '#ff2d46' },
-  { id: 'orange', label: 'Orange', l: '#ee4a00', d: '#ff5a1f' },
+  { id: 'rouge', label: 'Rouge', l: '#e5102e', d: '#e5102e' },
+  { id: 'orange', label: 'Orange', l: '#ee4a00', d: '#ee4a00' },
   { id: 'jaune', label: 'Jaune', l: '#ffc61a', d: '#ffc61a' },
   { id: 'vert', label: 'Vert', l: '#1fdb82', d: '#1fdb82' },
   { id: 'turquoise', label: 'Turquoise', l: '#14d4e8', d: '#14d4e8' },
-  { id: 'bleu', label: 'Bleu', l: '#1d6bff', d: '#3b86ff' },
-  { id: 'violet', label: 'Violet', l: '#7b3ff2', d: '#9a5cff' },
-  { id: 'rose', label: 'Rose', l: '#e0197f', d: '#ff3fa4' },
+  { id: 'bleu', label: 'Bleu', l: '#1d6bff', d: '#1d6bff' },
+  { id: 'violet', label: 'Violet', l: '#7b3ff2', d: '#7b3ff2' },
+  { id: 'rose', label: 'Rose', l: '#e0197f', d: '#e0197f' },
   { id: 'blanc', label: 'Blanc', l: '#1a1a22', d: '#ffffff' },
 ]
 
