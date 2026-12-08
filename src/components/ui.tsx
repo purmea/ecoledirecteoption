@@ -22,18 +22,20 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: {
+export function Segmented<T extends string>({ value, options, onChange, label, wrap = false }: {
   value: T
   options: readonly (readonly [T, string])[]
   onChange: (v: T) => void
   label: string
+  /** Plusieurs lignes (3 par ligne) quand il y a beaucoup de choix */
+  wrap?: boolean
 }) {
   const found = options.findIndex(([k]) => k === value)
   const index = Math.max(0, found)
   const ref = useRef<HTMLDivElement>(null)
   const n = options.length
   // Beaucoup de choix → une seule barre sur plusieurs lignes (3 par ligne)
-  const cols = n <= 4 ? n : 3
+  const cols = !wrap || n <= 4 ? n : 3
   const rows = Math.ceil(n / cols)
   const [drag, setDrag] = useState<{ c: number; r: number } | null>(null) // position du curseur, en cases
   const at = (x: number, y: number) => {

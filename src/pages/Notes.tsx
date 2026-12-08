@@ -53,7 +53,7 @@ export function Notes() {
   return (
     <>
       <PageHeader title="Notes" subtitle={label} />
-      {options.length > 1 && <Segmented label="Période" value={period} onChange={(v) => { setPeriod(v); setSims([]); setAdding(null) }} options={options} />}
+      {options.length > 1 && <Segmented wrap label="Période" value={period} onChange={(v) => { setPeriod(v); setSims([]); setAdding(null) }} options={options} />}
 
       {list.length === 0 ? <Empty>Aucune note sur cette période</Empty> : (
         <div className="swap-in" key={period}>
