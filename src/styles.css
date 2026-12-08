@@ -1284,3 +1284,8 @@ button.note-tile { border: 0; font: inherit; color: var(--text); cursor: pointer
 .home-fit .list.tests > li { padding: 0; border: 0; }
 .test-line { padding: 14px 16px; border-radius: 16px; background: var(--fill); }
 .test-line strong, .test-line .days-left { font-size: 20px; }
+/* Barre du bas : moins de vide sous les icônes sur iPhone (barre d'accueil), icônes bien centrées */
+.nav { height: calc(var(--nav-h) + env(safe-area-inset-bottom) * 0.55); padding-bottom: calc(env(safe-area-inset-bottom) * 0.55); align-items: stretch; }
+.nav-item { justify-content: center; padding-top: 2px; }
+.test-line strong { font-size: 17px; }
+.test-line .days-left { font-size: 24px; }
