@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useHashRoute } from './hooks/useHashRoute'
+import { useAppearance } from './state/appearance'
 import { SessionProvider, useMessages, useSession } from './state/session'
 import { BottomNav } from './components/BottomNav'
 import { Reauth } from './components/Reauth'
@@ -30,6 +31,16 @@ export default function App() {
 function Shell() {
   const { status, data, error, mode, refresh } = useSession()
   const { route, param } = useHashRoute()
+  // Barre de l'heure / batterie (iPhone) : couleur du fond du thème, toujours blanche dans l'emploi du temps
+  const { colors } = useAppearance()
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const bg = route === 'planning' ? '#ffffff' : getComputedStyle(document.body).backgroundColor
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg))
+      document.documentElement.style.colorScheme = route === 'planning' ? 'light' : colors.dark ? 'dark' : 'light'
+    })
+    return () => cancelAnimationFrame(id)
+  }, [route, colors])
   const messages = useMessages()
   const order = ['accueil', 'notes', 'planning', 'devoirs', 'messages', 'profil', 'reglages']
   const idx = Math.max(0, order.indexOf(route))

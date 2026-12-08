@@ -112,7 +112,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     root.style.setProperty('--on-l', onColor(def.l))
     root.style.setProperty('--on-d', onColor(def.d))
     // Barre du navigateur (téléphone)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.bg.startsWith('#') ? colors.bg : '#0f0f13')
   }, [theme, accent, custom, colors])
 
   useEffect(() => {
