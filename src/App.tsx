@@ -70,7 +70,7 @@ function Shell() {
       <div className={`ptr ${ptr.busy ? 'busy' : ''} ${ptr.ready ? 'ready' : ''}`} style={{ transform: `translateY(${ptr.pull - 44}px)`, opacity: Math.min(1, ptr.pull / 50) }} aria-hidden="true">
         <span className="ptr-spin" style={{ transform: ptr.busy ? undefined : `rotate(${ptr.pull * 5}deg)` }} />
       </div>
-      <div className={`topbar ${scrolled ? 'on' : ''}`} aria-hidden="true"><span>{titles[route]}</span></div>
+      <div className={`topbar ${scrolled && route !== 'accueil' ? 'on' : ''}`} aria-hidden="true"><span>{titles[route]}</span></div>
       {route === 'planning' ? <Planning /> : (
       <main className="page" key={route} data-dir={dir}
         style={ptr.pull > 0 ? { transform: `translateY(${ptr.pull * 0.35}px)` } : undefined}>
