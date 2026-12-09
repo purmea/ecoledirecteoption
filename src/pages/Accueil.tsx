@@ -51,7 +51,7 @@ export function Accueil() {
   const vieNew = seenVie ? vieIds.filter((x) => !seenVie.includes(x)).length : 0
   const markVie = useCallback(() => setSeenVie(vieIds), [vieIds.join()])
   const todayIso = new Date().toISOString().slice(0, 10)
-  const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && tests.isTest(h))
+  const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && !h.done && tests.isTest(h))
     .sort((a, b) => a.due.localeCompare(b.due))
   const daysLeft = (d: string) => Math.round((+new Date(d.slice(0, 10) + 'T12:00') - +new Date(todayIso + 'T12:00')) / 864e5)
   const [openGrade, setOpenGrade] = useState<Grade | null>(null)
