@@ -26,6 +26,7 @@ let pastOpen = false
 const pastDates = () => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 7 + i); return iso(d) })
 
 export function Devoirs() {
+  const tests = useTests()
   const { loadPastHomework } = useSession()
   const [showPast, setShowPast] = useState(pastOpen)
   const [past, setPast] = useState<Homework[] | null>(pastCache)
@@ -201,7 +202,7 @@ export function Devoirs() {
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
                   </button>
                   <a href={`#/devoirs/${h.id}`} className="grow hw-open">
-                    <strong>{h.subject}{h.test && <span className="status">Éval</span>}{h.files?.length ? <Icon name="clip" size={14} /> : null}</strong>
+                    <strong>{h.subject}{tests.isTest(h) && <span className="test-tag">Contrôle</span>}{h.files?.length ? <Icon name="clip" size={14} /> : null}</strong>
                     <small className="clamp">{h.title}</small>
                   </a>
                   <Icon name="chevron" size={16} />

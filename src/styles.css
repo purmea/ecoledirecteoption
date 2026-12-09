@@ -1314,3 +1314,6 @@ html, body { overscroll-behavior: none; }
 /* Apparition des messages plus douce : plus longue, sans à-coup, léger flou qui se dissipe */
 @keyframes msg-in-soft { from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(3px); } 60% { filter: blur(0); } }
 .msg-list > li.msg-in { animation: msg-in-soft 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both; will-change: transform, opacity; }
+.fold-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; animation: pop-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes pop-in { from { transform: scale(0.4); opacity: 0; } }
+.test-tag { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); vertical-align: 1px; white-space: nowrap; }

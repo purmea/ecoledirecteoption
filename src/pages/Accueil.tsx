@@ -9,7 +9,7 @@ import { displayedMonday, isoDate } from '../api/ecoledirecte'
 import { NowCard } from '../components/NowCard'
 import { CountUp } from '../fx'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Sheet } from '../components/Sheet'
 import { GradeDetail } from './Notes'
 import type { Grade } from '../types'
@@ -18,13 +18,15 @@ import { useSeenGrades } from '../state/seen'
 import type { ReactNode } from 'react'
 
 /** Section repliable de l'accueil : titre + chevron ; l'état ouvert/fermé est gardé même après fermeture de l'app. */
-function Fold({ id, title, meta, children }: { id: string; title: ReactNode; meta?: ReactNode; children: ReactNode }) {
+function Fold({ id, title, meta, badge = 0, onOpen, children }: { id: string; title: ReactNode; meta?: ReactNode; badge?: number; onOpen?: () => void; children: ReactNode }) {
   const [open, setOpen] = useLocalStorage<boolean>(`edo:fold:${id}`, false)
+  useEffect(() => { if (open && badge > 0) onOpen?.() }, [open, badge, onOpen])
   return (
     <section className={`fold ${open ? 'open' : ''}`}>
       <div className="fold-head">
         <button className="fold-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
           <h2>{title}</h2>
+          {badge > 0 && !open && <span className="fold-badge">{badge}</span>}
           <svg className="fold-chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
         </button>
         {meta}
@@ -43,6 +45,11 @@ export function Accueil() {
   const me = useMyProfile()
   const tests = useTests()
   const seen = useSeenGrades()
+  const [seenVie, setSeenVie] = useLocalStorage<string[] | null>('edo:seen-vie', null)
+  const vieIds = incidents.map((i) => String(i.id))
+  useEffect(() => { if (seenVie === null && incidents.length) setSeenVie(vieIds) }, [seenVie, incidents.length]) // 1re visite : rien de "nouveau"
+  const vieNew = seenVie ? vieIds.filter((x) => !seenVie.includes(x)).length : 0
+  const markVie = useCallback(() => setSeenVie(vieIds), [vieIds.join()])
   const todayIso = new Date().toISOString().slice(0, 10)
   const upcomingTests = homework.filter((h) => h.due.slice(0, 10) >= todayIso && tests.isTest(h))
     .sort((a, b) => a.due.localeCompare(b.due))
@@ -122,7 +129,7 @@ export function Accueil() {
       <div className="home-folds">
 
       {incidents.length > 0 && (
-        <Fold id="vie" title="Vie scolaire">
+        <Fold id="vie" title="Vie scolaire" badge={vieNew} onOpen={markVie}>
           <ul className="list">
             {incidents.slice(0, 6).map((i) => (
               <li key={i.id}>
