@@ -57,6 +57,8 @@ interface Ctx {
   signOut: () => void
   refresh: () => Promise<void>
   toggleHomework: (id: string) => void
+  addHomework: (h: Omit<Homework, 'id' | 'done' | 'custom'>) => void
+  removeHomework: (id: string) => void
 }
 
 const SessionContext = createContext<Ctx | null>(null)
@@ -268,7 +270,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRefreshing(false)
   }, [mode, load])
 
+  // Devoirs / contrôles ajoutés à la main : gardés sur l'appareil, jamais envoyés à l'école
+  const [customHw, setCustomHw] = useState<Homework[]>(() => { try { return JSON.parse(localStorage.getItem('edo:custom-hw') || '[]') } catch { return [] } })
+  useEffect(() => { try { localStorage.setItem('edo:custom-hw', JSON.stringify(customHw)) } catch { /* */ } }, [customHw])
+  const addHomework = useCallback((h: Omit<Homework, 'id' | 'done' | 'custom'>) => {
+    setCustomHw((l) => [...l, { ...h, id: `perso-${Date.now().toString(36)}`, done: false, custom: true }])
+  }, [])
+  const removeHomework = useCallback((id: string) => setCustomHw((l) => l.filter((h) => h.id !== id)), [])
+
   const toggleHomework = useCallback((id: string) => {
+    if (id.startsWith('perso-')) { setCustomHw((l) => l.map((h) => (h.id === id ? { ...h, done: !h.done } : h))); return }
     setData((d) => {
       if (!d) return d
       const hw = d.homework.find((h) => h.id === id)
@@ -370,13 +381,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!data) return data
     const t = new Date()
     const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-    return { ...data, homework: data.homework.map((h) => (h.due < today && !h.done ? { ...h, done: true } : h)) }
-  }, [data])
+    const all = [...data.homework, ...customHw].sort((a, b) => a.due.localeCompare(b.due))
+    return { ...data, homework: all.map((h) => (h.due < today && !h.done ? { ...h, done: true } : h)) }
+  }, [data, customHw])
 
   const value = useMemo<Ctx>(() => ({
     status, mode, data: shown, error, pendingQcm, refreshing, updatedAt, loadWeek, openMessage, download, loadPastHomework, messageMeta, messageAction, planEdits, editPlan, applyPlan,
-    signIn, expired, reauth, submitQcm, cancelQcm: () => setPendingQcm(null), startDemo, signOut, refresh, toggleHomework,
-  }), [status, mode, shown, error, pendingQcm, refreshing, updatedAt, loadWeek, openMessage, download, loadPastHomework, messageMeta, messageAction, planEdits, editPlan, applyPlan, signIn, expired, reauth, submitQcm, startDemo, signOut, refresh, toggleHomework])
+    signIn, expired, reauth, submitQcm, cancelQcm: () => setPendingQcm(null), startDemo, signOut, refresh, toggleHomework, addHomework, removeHomework,
+  }), [status, mode, shown, error, pendingQcm, refreshing, updatedAt, loadWeek, openMessage, download, loadPastHomework, messageMeta, messageAction, planEdits, editPlan, applyPlan, signIn, expired, reauth, submitQcm, startDemo, signOut, refresh, toggleHomework, addHomework, removeHomework])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

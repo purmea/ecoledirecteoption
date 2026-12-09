@@ -11,6 +11,7 @@ import { CountUp } from '../fx'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useState, useEffect, useCallback } from 'react'
 import { Sheet } from '../components/Sheet'
+import { AddHomeworkSheet, PlusButton } from '../components/AddHomework'
 import { GradeDetail } from './Notes'
 import type { Grade } from '../types'
 import { useTests } from '../state/tests'
@@ -45,6 +46,7 @@ export function Accueil() {
   const me = useMyProfile()
   const tests = useTests()
   const seen = useSeenGrades()
+  const [adding, setAdding] = useState(false)
   const [seenVie, setSeenVie] = useLocalStorage<string[] | null>('edo:seen-vie', null)
   const vieIds = incidents.map((i) => String(i.id))
   useEffect(() => { if (seenVie === null && incidents.length) setSeenVie(vieIds) }, [seenVie, incidents.length]) // 1re visite : rien de "nouveau"
@@ -109,7 +111,8 @@ export function Accueil() {
         </div>
       )}
 
-      <SectionTitle>Contrôles à venir</SectionTitle>
+      <SectionTitle meta={<PlusButton onClick={() => setAdding(true)} label="Ajouter un contrôle" />}>Contrôles à venir</SectionTitle>
+      <AddHomeworkSheet open={adding} onClose={() => setAdding(false)} test />
       {upcomingTests.length === 0 ? <Empty>Aucun contrôle prévu</Empty> : (
         <ul className="list tests">
           {upcomingTests.slice(0, 4).map((h) => {

@@ -6,6 +6,7 @@ import { useHomeworkCheck } from '../hooks/useHomeworkCheck'
 import { formatDate } from '../lib'
 import { Empty, PageHeader } from '../components/ui'
 import { Icon } from '../components/Icon'
+import { AddHomeworkSheet, PlusButton } from '../components/AddHomework'
 import { useSession } from '../state/session'
 import { haptic, toast } from '../fx'
 import { useTests } from '../state/tests'
@@ -27,6 +28,7 @@ const pastDates = () => Array.from({ length: 7 }, (_, i) => { const d = new Date
 
 export function Devoirs() {
   const tests = useTests()
+  const [adding, setAdding] = useState(false)
   // En revenant d'un détail : on retire le "vidage" posé au départ, l'animation repart de 0
   useEffect(() => { document.querySelector('.page')?.classList.remove('to-detail') }, [])
   const { loadPastHomework } = useSession()
@@ -152,7 +154,8 @@ export function Devoirs() {
   let lastWeek = ''
   return (
     <>
-      <PageHeader title="Devoirs" subtitle={`${doneCount} sur ${total} terminés`} />
+      <div className="head-with-plus"><PageHeader title="Devoirs" subtitle={`${doneCount} sur ${total} terminés`} /><PlusButton onClick={() => setAdding(true)} label="Ajouter un devoir" /></div>
+      <AddHomeworkSheet open={adding} onClose={() => setAdding(false)} test={false} />
 
       {days.length === 0 ? <Empty>Aucun devoir</Empty> : (
         <>
@@ -204,7 +207,7 @@ export function Devoirs() {
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
                   </button>
                   <a href={`#/devoirs/${h.id}`} className="grow hw-open" onClick={(e) => e.currentTarget.closest('.page')?.classList.add('to-detail')}>
-                    <strong>{h.subject}{tests.isTest(h) && <span className="test-tag">Contrôle</span>}{h.files?.length ? <Icon name="clip" size={14} /> : null}</strong>
+                    <strong>{h.subject}{tests.isTest(h) && <span className="test-tag">Contrôle</span>}{h.custom && <span className="status">Perso</span>}{h.files?.length ? <Icon name="clip" size={14} /> : null}</strong>
                     <small className="clamp">{h.title}</small>
                   </a>
                   <Icon name="chevron" size={16} />
@@ -222,7 +225,7 @@ export function Devoirs() {
 /** Détail d'un devoir en plein écran : consigne complète et pièces jointes. */
 export function DevoirView({ id }: { id: string }) {
   const { homework } = useData()
-  const { download } = useSession()
+  const { download, removeHomework } = useSession()
   const onCheck = useHomeworkCheck()
   const [busy, setBusy] = useState<number | null>(null)
   const h = homework.find((x) => x.id === id) ?? pastCache?.find((x) => x.id === id)
@@ -235,15 +238,17 @@ export function DevoirView({ id }: { id: string }) {
     <article className="hw-view">
       <a href="#/devoirs" className="back plain"><Icon name="chevron" size={16} />Devoirs</a>
       <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
+      {h.custom && <p className="added-note"><Icon name="plus" size={13} />Ajouté par toi · pas sur École Directe</p>}
       <button type="button" className={`test-toggle ${isTest ? 'on' : ''}`} aria-pressed={isTest} onClick={() => tests.setTest(h, !isTest)}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4h6v3H9zM7 6H5v15h14V6h-2M9 13l2 2 4-4" /></svg>
-        <span className="grow"><span>{isTest ? 'C’est un contrôle' : 'Marquer comme contrôle'}</span>{isTest && !h.test && <small>{tests.guessed(h) ? 'Détecté dans la consigne' : 'Ajouté par toi'}</small>}</span>
+        <span className="grow"><span>{isTest ? 'C’est un contrôle' : 'Marquer comme contrôle'}</span>{isTest && !h.test && !h.custom && <small>{tests.guessed(h) ? 'Détecté dans la consigne' : 'Ajouté par toi'}</small>}</span>
       </button>
       <label className="toggle-row hw-done">
         <span className="grow"><span>Fait</span></span>
         <input type="checkbox" role="switch" className="switch" checked={h.done} onChange={() => onCheck(h.id, h.due, h.done)} />
       </label>
       <div className="msg-body">{h.title}</div>
+      {h.custom && <button className="btn ghost danger-text hw-remove" onClick={() => { removeHomework(h.id); toast(isTest ? 'Contrôle supprimé' : 'Devoir supprimé'); location.hash = '#/devoirs' }}>Supprimer</button>}
       {!!h.files?.length && (
         <div className="msg-files">
           <h2>Pièces jointes</h2>

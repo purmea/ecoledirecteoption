@@ -60,6 +60,8 @@ export interface Homework {
   due: string // ISO
   done: boolean
   test?: boolean
+  /** Ajouté à la main dans l'app (pas sur École Directe) */
+  custom?: boolean
   /** Pièces jointes du cahier de texte */
   files?: { id: number; name: string; size?: number }[]
 }
