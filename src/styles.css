@@ -1348,3 +1348,8 @@ html, body { overscroll-behavior: none; }
 .page.still .day-chip, .page.still .tabs button { animation: none; }
 /* Retour d'un détail : barre et séparateurs restent tels quels (pas de 100 % → 0 → 100 %) */
 .page.still .hw-progress-bar i, .page.still .list > li::after { animation: none; }
+/* Retour d'un détail : barre + séparateurs repartent de 0 et s'animent */
+.page.still .hw-progress-bar i { animation: hw-grow 1s cubic-bezier(0.33, 0, 0.15, 1) 0.1s both; }
+.page.still .list > li::after { animation: grow-x 0.7s cubic-bezier(0.65, 0, 0.35, 1) both; animation-delay: calc(100ms + var(--row, 0) * 60ms); }
+/* Au départ vers un détail : on vide tout de suite, pour ne jamais revoir l'état plein */
+.page.to-detail .hw-progress-bar i, .page.to-detail .list > li::after { animation: none; transform: scaleX(0); }

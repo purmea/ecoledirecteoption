@@ -27,6 +27,8 @@ const pastDates = () => Array.from({ length: 7 }, (_, i) => { const d = new Date
 
 export function Devoirs() {
   const tests = useTests()
+  // En revenant d'un détail : on retire le "vidage" posé au départ, l'animation repart de 0
+  useEffect(() => { document.querySelector('.page')?.classList.remove('to-detail') }, [])
   const { loadPastHomework } = useSession()
   const [showPast, setShowPast] = useState(pastOpen)
   const [past, setPast] = useState<Homework[] | null>(pastCache)
@@ -201,7 +203,7 @@ export function Devoirs() {
                     aria-label={h.done ? 'Marquer comme à faire' : 'Marquer comme fait'} aria-pressed={h.done}>
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
                   </button>
-                  <a href={`#/devoirs/${h.id}`} className="grow hw-open">
+                  <a href={`#/devoirs/${h.id}`} className="grow hw-open" onClick={(e) => e.currentTarget.closest('.page')?.classList.add('to-detail')}>
                     <strong>{h.subject}{tests.isTest(h) && <span className="test-tag">Contrôle</span>}{h.files?.length ? <Icon name="clip" size={14} /> : null}</strong>
                     <small className="clamp">{h.title}</small>
                   </a>
