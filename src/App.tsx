@@ -49,6 +49,11 @@ function Shell() {
   useEffect(() => { prevIdx.current = idx }, [idx])
 
   // Barre de titre compacte (façon iOS) : apparaît quand le grand titre a défilé hors de l'écran.
+  // Animation d'entrée seulement quand on change d'onglet, pas en ouvrant/fermant un détail
+  const nav = useRef({ route, param, still: false })
+  if (nav.current.route !== route) nav.current = { route, param, still: false }
+  else if (nav.current.param !== param) nav.current = { route, param, still: true }
+  const still = nav.current.still
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 64)
@@ -72,7 +77,7 @@ function Shell() {
       </div>
       <div className={`topbar ${scrolled && route !== 'accueil' ? 'on' : ''}`} aria-hidden="true"><span>{titles[route]}</span></div>
       {route === 'planning' ? <Planning /> : (
-      <main className="page" key={route} data-dir={dir}
+      <main className={`page ${still ? 'still' : ''}`} key={route} data-dir={dir}
         style={ptr.pull > 0 ? { transform: `translateY(${ptr.pull * 0.35}px)` } : undefined}>
         {error && <p className="banner" role="alert">{error}</p>}
         {route === 'accueil' && <Accueil />}
