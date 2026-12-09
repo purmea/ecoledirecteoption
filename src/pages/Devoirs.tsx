@@ -182,7 +182,7 @@ export function Devoirs() {
             return (
               <div className="hw-progress" role="progressbar" aria-valuemin={0} aria-valuemax={upcoming.length} aria-valuenow={done} aria-label="Devoirs faits">
                 <span className="hw-progress-bar"><i style={{ width: `${(done / upcoming.length) * 100}%` }} /></span>
-                <small>{done}/{upcoming.length} faits</small>
+                <small>{done}/{upcoming.length}</small>
               </div>
             )
           })()}
