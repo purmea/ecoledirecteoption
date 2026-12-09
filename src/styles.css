@@ -1328,3 +1328,6 @@ html, body { overscroll-behavior: none; }
 .test-toggle.on { border-style: solid; border-color: transparent; background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .test-toggle.on svg, .test-toggle.on .grow > span { color: var(--accent); }
 .test-toggle:active { transform: scale(0.98); }
+.test-toggle:not(.on) { width: auto; padding: 7px 12px; gap: 8px; border-radius: 10px; font-size: 14px; }
+.test-toggle:not(.on) svg { width: 15px; height: 15px; }
+.test-toggle:not(.on) .grow > span { font-weight: 500; color: var(--muted); }

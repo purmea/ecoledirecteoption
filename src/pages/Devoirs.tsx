@@ -235,7 +235,7 @@ export function DevoirView({ id }: { id: string }) {
       <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
       <button type="button" className={`test-toggle ${isTest ? 'on' : ''}`} aria-pressed={isTest} onClick={() => tests.setTest(h, !isTest)}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4h6v3H9zM7 6H5v15h14V6h-2M9 13l2 2 4-4" /></svg>
-        <span className="grow"><span>{isTest ? 'C’est un contrôle' : 'Marquer comme contrôle'}</span><small>{h.test ? 'Indiqué par le prof' : tests.guessed(h) ? 'Détecté dans la consigne' : isTest ? 'Ajouté par toi' : 'Si c’est une évaluation'}</small></span>
+        <span className="grow"><span>{isTest ? 'C’est un contrôle' : 'Marquer comme contrôle'}</span>{isTest && !h.test && <small>{tests.guessed(h) ? 'Détecté dans la consigne' : 'Ajouté par toi'}</small>}</span>
       </button>
       <label className="toggle-row hw-done">
         <span className="grow"><span>Fait</span></span>
