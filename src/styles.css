@@ -1342,3 +1342,6 @@ html, body { overscroll-behavior: none; }
 .chart .trace-clip { animation-duration: 1.7s; }
 .chart .after-draw { animation-delay: 1.8s; }
 .page.still > *, .page.still .msg-list > li.msg-in, .page.still .hw-progress-bar i { animation: none; }
+/* Retour d'un détail : rien ne bouge… sauf la barre de progression */
+.page.still .list > li:not(.leaving), .page.still .day-head, .page.still .day-strip, .page.still .tabs { animation: none; }
+.page.still .hw-progress-bar i { animation: hw-grow 1s cubic-bezier(0.33, 0, 0.15, 1) 0.1s both; }
