@@ -1331,3 +1331,7 @@ html, body { overscroll-behavior: none; }
 .test-toggle:not(.on) { width: auto; padding: 7px 12px; gap: 8px; border-radius: 10px; font-size: 14px; }
 .test-toggle:not(.on) svg { width: 15px; height: 15px; }
 .test-toggle:not(.on) .grow > span { font-weight: 500; color: var(--muted); }
+.test-toggle:not(.on) { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.test-toggle.on { padding: 16px 16px; gap: 14px; border-radius: 16px; }
+.test-toggle.on svg { width: 22px; height: 22px; }
+.test-toggle.on .grow > span { font-size: 17px; }
