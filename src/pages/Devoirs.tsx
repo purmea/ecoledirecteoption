@@ -226,16 +226,17 @@ export function DevoirView({ id }: { id: string }) {
   const h = homework.find((x) => x.id === id) ?? pastCache?.find((x) => x.id === id)
   const [viewer, setViewer] = useState<{ url: string; name: string; type: string; blob: Blob } | null>(null)
   useEffect(() => () => { if (viewer) URL.revokeObjectURL(viewer.url) }, [viewer])
-  if (!h) return (<><a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a><Empty>Devoir introuvable</Empty></>)
   const tests = useTests()
+  if (!h) return (<><a href="#/devoirs" className="back"><Icon name="chevron" size={16} />Devoirs</a><Empty>Devoir introuvable</Empty></>)
+  const isTest = tests.isTest(h)
   return (
     <article className="hw-view">
       <a href="#/devoirs" className="back plain"><Icon name="chevron" size={16} />Devoirs</a>
       <div className="hw-view-head"><PageHeader title={h.subject} subtitle={`Pour ${formatDate(h.due, { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
-      <label className="toggle-row hw-done">
-        <span className="grow"><span>Contrôle</span><small>{h.test ? 'Indiqué par le prof' : tests.guessed(h) ? 'Détecté dans la consigne' : 'À activer si c’est une évaluation'}</small></span>
-        <input type="checkbox" role="switch" className="switch" checked={tests.isTest(h)} onChange={(e) => tests.setTest(h, e.target.checked)} />
-      </label>
+      <button type="button" className={`test-toggle ${isTest ? 'on' : ''}`} aria-pressed={isTest} onClick={() => tests.setTest(h, !isTest)}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4h6v3H9zM7 6H5v15h14V6h-2M9 13l2 2 4-4" /></svg>
+        <span className="grow"><span>{isTest ? 'C’est un contrôle' : 'Marquer comme contrôle'}</span><small>{h.test ? 'Indiqué par le prof' : tests.guessed(h) ? 'Détecté dans la consigne' : isTest ? 'Ajouté par toi' : 'Si c’est une évaluation'}</small></span>
+      </button>
       <label className="toggle-row hw-done">
         <span className="grow"><span>Fait</span></span>
         <input type="checkbox" role="switch" className="switch" checked={h.done} onChange={() => onCheck(h.id, h.due, h.done)} />
