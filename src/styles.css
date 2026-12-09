@@ -1335,3 +1335,7 @@ html, body { overscroll-behavior: none; }
 .test-toggle.on { padding: 16px 16px; gap: 14px; border-radius: 16px; }
 .test-toggle.on svg { width: 22px; height: 22px; }
 .test-toggle.on .grow > span { font-size: 17px; }
+/* Graphique Notes : tracé continu gauche→droite, même rythme que la courbe de l'Accueil */
+@keyframes trace-clip { from { transform: scaleX(0); } }
+.chart .trace-clip { transform-origin: 0 0; transform-box: view-box; animation: trace-clip 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.25s both; }
+@media (prefers-reduced-motion: reduce) { .chart .trace-clip { animation: none; } }
