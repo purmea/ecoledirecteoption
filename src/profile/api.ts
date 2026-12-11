@@ -1,5 +1,5 @@
 // Profils publics : API du serveur de l'app, avec repli local (mode démo / version statique).
-import { proxySession } from '../api/client'
+import { API_BASE, proxySession } from '../api/client'
 import type { SchoolData } from '../types'
 import { averageTimeline, generalAverage, groupBySubject } from '../lib'
 import { withDefaults, type Profile, type Snapshot } from './types'
@@ -19,7 +19,7 @@ export class ProfileError extends Error {
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`./api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: { 'Content-Type': 'application/json', 'X-Session': proxySession(), ...init.headers },
     })
@@ -178,7 +178,7 @@ async function upload(mode: 'demo' | 'live', blob: Blob): Promise<string> {
   }
   let res: Response
   try {
-    res = await fetch('./api/media', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Session': proxySession() }, body: blob })
+    res = await fetch(`${API_BASE}/media`, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Session': proxySession() }, body: blob })
   } catch {
     throw new ProfileError(0, 'Envoi impossible : serveur injoignable.')
   }

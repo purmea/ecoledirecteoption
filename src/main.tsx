@@ -15,7 +15,7 @@ createRoot(document.getElementById('root')!).render(
 )
 
 // Mode hors connexion : l'application elle-même est mise en cache (les données sont gardées par l'app).
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !(window as { Capacitor?: unknown }).Capacitor) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
       // Vérifie s'il y a une nouvelle version à chaque retour sur l'app (PWA iPhone restée ouverte).

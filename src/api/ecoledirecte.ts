@@ -1,7 +1,7 @@
 // Connexion et récupération des données École Directe, converties au format de l'app.
 // Référence (non officielle) : https://github.com/EduWireApps/ecoledirecte-api-docs
 import type { Grade, Homework, Incident, Lesson, Message, MessageDetail, Period, SchoolData, Student } from '../types'
-import { b64decode, edRequest, proxySession } from './client'
+import { API_BASE, b64decode, edRequest, proxySession } from './client'
 
 export interface Account {
   id: number
@@ -429,7 +429,7 @@ export async function fetchHomeworkDays(s: Session, dates: string[]): Promise<Ho
 /** Télécharge une pièce jointe (cahier de texte : FICHIER_CDT, message : PIECE_JOINTE). */
 export async function downloadFile(s: Session, id: number, type: 'FICHIER_CDT' | 'PIECE_JOINTE' = 'FICHIER_CDT'): Promise<Blob> {
   const q = new URLSearchParams({ fichierId: String(id), leTypeDeFichier: type })
-  const url = `./api/ed?p=${encodeURIComponent('v3/telechargement.awp')}&${q}&verbe=get`
+  const url = `${API_BASE}/ed?p=${encodeURIComponent('v3/telechargement.awp')}&${q}&verbe=get`
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Session': proxySession(), 'X-Token': s.token, ...(s.twoFa ? { '2FA-Token': s.twoFa } : {}) }
   // Deux formes vues dans la nature : corps « data={…} » ou formulaire avec le jeton (téléchargement du site officiel).
   const bodies = [

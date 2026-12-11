@@ -1,0 +1,7 @@
+{
+  "appId": "app.ecoledirecteoption",
+  "appName": "ED Option",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#08080b" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
