@@ -19,7 +19,7 @@ const KEY = 'edo:admin-key'
 
 /** Code pays ISO → drapeau emoji. */
 const flag = (code: string) => code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🏳️'
-const COUNTRY: Record<string, string> = { FR: 'France', BE: 'Belgique', CH: 'Suisse', CA: 'Canada', MA: 'Maroc', DE: 'Allemagne', ES: 'Espagne', GB: 'Royaume-Uni', US: 'États-Unis', IT: 'Italie', PT: 'Portugal', LU: 'Luxembourg', NL: 'Pays-Bas', TN: 'Tunisie', DZ: 'Algérie' }
+const COUNTRY: Record<string, string> = { FR: 'France', BE: 'Belgique', CH: 'Suisse', CA: 'Canada', MA: 'Maroc', DE: 'Allemagne', ES: 'Espagne', GB: 'Royaume-Uni', US: 'États-Unis', IT: 'Italie', PT: 'Portugal', LU: 'Luxembourg', NL: 'Pays-Bas', TN: 'Tunisie', DZ: 'Algérie', JP: 'Japon', CN: 'Chine', SN: 'Sénégal', CI: 'Côte d’Ivoire', CM: 'Cameroun', RE: 'La Réunion', GP: 'Guadeloupe', MQ: 'Martinique', GF: 'Guyane' }
 const DEVICE_LABEL: Record<string, string> = { web: 'Web', android: 'Android', ios: 'iOS' }
 
 /** Aperçu fictif (quand le serveur n'est pas joignable, ex. démo statique). */
