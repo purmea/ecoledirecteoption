@@ -16,6 +16,7 @@ import { Login } from './pages/Login'
 import { MessageView, Messages } from './pages/Messages'
 import { Profil } from './pages/Profil'
 import { Reglages } from './pages/Reglages'
+import { Admin } from './pages/Admin'
 import { AppearanceProvider } from './state/appearance'
 
 export default function App() {
@@ -65,6 +66,8 @@ function Shell() {
 
   const ptr = usePullToRefresh(async () => { await refresh(); toast('Données à jour') }, mode === 'live' && status === 'ready')
 
+  // Tableau de bord admin : surface à part, accessible sans compte École Directe (clé admin).
+  if (route === 'admin') return <main className="page admin-page"><Admin /></main>
   if (status === 'signed-out') return <Login />
   if (status === 'loading' || !data) return <Skeleton />
 

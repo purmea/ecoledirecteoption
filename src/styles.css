@@ -1364,3 +1364,65 @@ html, body { overscroll-behavior: none; }
 .added-note { display: flex; align-items: center; gap: 6px; margin: -4px 0 14px; font-size: 13px; font-weight: 500; color: var(--accent); }
 .hw-remove { margin-top: 24px; color: var(--bad); background: var(--fill); }
 .btn.hw-remove { color: var(--bad); }
+
+/* ---------- Tableau de bord admin ---------- */
+.admin-page { max-width: 760px; margin: 0 auto; }
+.admin, .admin-gate { padding: calc(env(safe-area-inset-top) + 20px) 18px 40px; }
+.admin-gate { max-width: 360px; margin: 0 auto; min-height: 80vh; display: flex; flex-direction: column; justify-content: center; }
+.admin-gate h1 { font-size: 26px; margin: 0 0 4px; }
+.admin-sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+.admin-gate form { display: grid; gap: 10px; }
+.admin-gate input { width: 100%; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--fill); font-size: 16px; color: var(--text); }
+.admin-gate input:focus { outline: none; border-color: var(--accent); }
+.admin-err { color: var(--bad); font-size: 13px; margin: 12px 0 0; }
+.admin-demo-link { margin: 18px 0 0; background: none; border: 0; color: var(--accent); font-size: 14px; font-weight: 600; }
+.admin-back { display: inline-block; margin-top: 24px; color: var(--muted); font-size: 14px; }
+
+.admin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.admin-head h1 { font-size: 28px; margin: 0; }
+.admin-logout { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--muted); font-size: 18px; flex: none; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+.kpi { background: var(--fill); border-radius: 18px; padding: 16px; display: grid; gap: 2px; }
+.kpi strong { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 13px; color: var(--muted); }
+.kpi.accent strong { color: var(--accent); }
+
+.admin-card { background: var(--fill); border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+.admin-card h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 14px; }
+.admin-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; text-align: center; }
+.admin-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .admin-two { grid-template-columns: 1fr; } }
+
+/* Globe */
+.globe-wrap { display: flex; flex-direction: column; align-items: center; }
+.globe { width: 100%; max-width: 340px; height: auto; touch-action: none; cursor: grab; }
+.globe:active { cursor: grabbing; }
+.globe-legend { display: flex; gap: 16px; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.globe-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.globe-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* Barres jours */
+.daybars { display: flex; align-items: flex-end; gap: 8px; height: 110px; }
+.daybar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+.daybar-fill { width: 100%; max-width: 34px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, transparent)); border-radius: 7px 7px 3px 3px; min-height: 4px; transition: height 0.6s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.daybar small { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+/* Appareils */
+.dev-bars { display: grid; gap: 12px; }
+.dev-row { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 10px; }
+.dev-name { font-size: 14px; font-weight: 600; }
+.dev-track { height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
+.dev-fill { display: block; height: 100%; border-radius: 6px; transition: width 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.dev-fill.web { background: #38bdf8; }
+.dev-fill.android { background: #34d399; }
+.dev-fill.ios { background: #a78bfa; }
+.dev-val { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Listes géo */
+.geo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.geo-list li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.geo-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-list strong { font-variant-numeric: tabular-nums; }
+.geo-flag { font-size: 18px; }
+.geo-empty { color: var(--muted); font-size: 13px; }

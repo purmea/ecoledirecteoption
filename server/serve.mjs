@@ -6,6 +6,7 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { edProxy } from './ed-proxy.mjs'
 import { profilesApi } from './profiles.mjs'
+import { statsApi } from './stats.mjs'
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url))
 const port = Number(process.env.PORT) || 8080
@@ -19,9 +20,10 @@ const types = {
 }
 const proxy = edProxy('/ed')
 const profiles = profilesApi('/api')
+const stats = statsApi('/api')
 
 createServer((req, res) => {
-  proxy(req, res, () => profiles(req, res, async () => {
+  proxy(req, res, () => stats(req, res, () => profiles(req, res, async () => {
     try {
       let path = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)).replace(/^([/\\])+/, '')
       if (path.startsWith('..')) throw new Error('interdit')
@@ -33,5 +35,5 @@ createServer((req, res) => {
       res.statusCode = 404
       res.end('Introuvable')
     }
-  }))
+  })))
 }).listen(port, '0.0.0.0', () => console.log(`EcoleDirecte Option → http://localhost:${port}`))

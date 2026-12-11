@@ -4,6 +4,7 @@ import '@fontsource/quicksand/500.css'
 import '@fontsource/quicksand/600.css'
 import '@fontsource/quicksand/700.css'
 import App from './App'
+import { trackOpen } from './analytics'
 import './styles.css'
 import './spring.css'
 import './animations.css'
@@ -13,6 +14,9 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Mesure d'usage anonyme (type d'appareil + géoloc approximative côté serveur).
+trackOpen()
 
 // Mode hors connexion : l'application elle-même est mise en cache (les données sont gardées par l'app).
 if ('serviceWorker' in navigator && import.meta.env.PROD && !(window as { Capacitor?: unknown }).Capacitor) {
