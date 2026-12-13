@@ -40,11 +40,14 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
 
   const current = day <= 4 ? active.find((l) => l.day === day && toMin(l.start) <= nowMin && nowMin < toMin(l.end)) : undefined
 
+  // Le week-end, `lessons` contient déjà la semaine qui vient (voir displayedMonday) :
+  // tous ses cours sont à venir, décalés de 7 jours.
+  const shift = day > 4 ? 7 : 0
   // Cours à venir cette semaine (aujourd'hui après maintenant, puis les jours suivants)
   const thisWeek: Upcoming[] = active
-    .filter((l) => l.day > day || (l.day === day && toMin(l.start) > nowMin))
+    .filter((l) => shift > 0 || l.day > day || (l.day === day && toMin(l.start) > nowMin))
     .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
-    .map((l) => ({ lesson: l, days: l.day - day }))
+    .map((l) => ({ lesson: l, days: l.day + shift - day }))
 
   // Pas assez de cours cette semaine : on va chercher la semaine suivante
   const needMore = thisWeek.length < 3
@@ -58,7 +61,7 @@ export function NowCard({ lessons }: { lessons: Lesson[] }) {
   const following: Upcoming[] = (nextWeek ? applyPlan(nextWeek.lessons, nextWeek.monday) : [])
     .filter((l) => !l.cancelled)
     .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
-    .map((l) => ({ lesson: l, days: l.day + 7 - day }))
+    .map((l) => ({ lesson: l, days: l.day + 7 + shift - day }))
   const next3 = [...thisWeek, ...following].slice(0, 3)
 
   const [shown, setShown] = useState<{ l: Lesson; when: string } | null>(null)
