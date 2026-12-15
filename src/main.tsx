@@ -8,6 +8,7 @@ import { trackOpen } from './analytics'
 import './styles.css'
 import './spring.css'
 import './animations.css'
+import './polish.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
