@@ -1,69 +1,16 @@
 /* ======================================================================
-   Finition « premium » : profondeur douce, lumière d'ambiance, matières.
-   Couche additive chargée en dernier — garde la même DA (mêmes couleurs,
-   même typo). Tout est subtil : on cherche le raffinement, pas le néon.
+   Finition sobre : profondeur discrète, sans reflets ni lueurs.
+   Couche additive chargée en dernier — même DA, mêmes couleurs.
    ====================================================================== */
 
-/* 1. Lumière d'ambiance : halo d'accent très léger en haut de l'écran. */
-body {
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(120% 60% at 50% -12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
-    radial-gradient(90% 50% at 108% 4%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 55%);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+/* Cartes : ombre portée douce pour les décoller du fond. Pas de reflet. */
+.now, .note-tile, .test-line, .admin-card, .kpi {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 14px 30px -24px rgba(0, 0, 0, 0.5);
 }
 
-/* 2. Matière des cartes : légèrement éclairées par le haut, posées sur le fond. */
-.now, .note-tile, .test-line, .admin-card, .kpi, .hw-view-head + *, .sim-card {
-  background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 52%);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.14),
-    0 14px 30px -22px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-/* En thème clair, l'ombre portée suffit : pas de reflet blanc disgracieux. */
-:root:not([data-theme='nuit']):not([data-theme='marine']):not([data-theme='gris']) .now,
-html[style*='color-scheme: light'] .note-tile { }
-
-/* 3. Carte « maintenant » et contrôles : retour tactile à l'appui. */
-.now, .test-line { transition: transform 0.5s var(--spring), box-shadow 0.3s ease, opacity 0.2s; }
+/* Retour tactile à l'appui sur les cartes cliquables. */
+.now, .test-line { transition: transform 0.5s var(--spring), opacity 0.2s; }
 .now:active, .test-line:active { transform: scale(0.985); opacity: 0.9; transition-duration: 0.12s; }
 
-/* 4. Héros : la courbe et la moyenne respirent une lueur d'accent. */
-.hero .big { text-shadow: 0 2px 24px color-mix(in srgb, var(--text) 14%, transparent); }
-.sparkline path { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent)); }
-.hero { position: relative; }
-.hero::after {
-  content: ''; position: absolute; z-index: -1; right: -6%; top: 10%; width: 46%; height: 80%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
-  filter: blur(14px); opacity: 0.6; pointer-events: none;
-}
-
-/* 5. Barre du bas : halo d'accent discret autour de la bulle active. */
-.nav-pill {
-  background-image: linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent),
-    0 6px 18px -10px color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
-/* 6. Pastilles de note en accent : léger halo pour un rendu « vivant ». */
-.note-tile .big.trend-up, .note-tile .big.trend-down { }
-.g-accent, .score-pill { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
-
-/* 7. Barres de progression : un reflet balaie une fois au chargement. */
-@keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(320%) skewX(-18deg); } }
-.hw-progress-bar i, .daybar-fill, .dev-fill { position: relative; overflow: hidden; }
-.hw-progress-bar i::after, .daybar-fill::after {
-  content: ''; position: absolute; inset: 0; width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  animation: sheen 1.1s ease-out 0.7s 1 both;
-}
-
-/* 8. Avatar et tuiles : un cerne doux pour les décoller du fond. */
-.avatar, .pf-avatar { box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.5); }
-
-@media (prefers-reduced-motion: reduce) {
-  .hw-progress-bar i::after, .daybar-fill::after { animation: none; display: none; }
-}
+/* Avatar : léger cerne pour le détacher du fond. */
+.avatar, .pf-avatar { box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.45); }
