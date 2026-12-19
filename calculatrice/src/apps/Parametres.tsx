@@ -95,7 +95,7 @@ export default function Parametres() {
   if (sub) {
     const it = sub.item
     if (it.kind === 'about') {
-      const used = (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('lyra:')) n += (localStorage.getItem(k) || '').length } return n })()
+      const used = (() => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('lyra:')) n += (localStorage.getItem(k) || '').length } } catch { /* */ } return n })()
       return (
         <div className="scroll" ref={ref}>
           <div className="section-title">À propos</div>

@@ -80,7 +80,9 @@ export function usePersistent<T>(key: string, init: T | (() => T)): [T, (v: T | 
 }
 
 export function resetAll() {
-  const keep: string[] = []
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('lyra:')) keep.push(k) }
-  keep.forEach((k) => localStorage.removeItem(k))
+  try {
+    const keep: string[] = []
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('lyra:')) keep.push(k) }
+    keep.forEach((k) => localStorage.removeItem(k))
+  } catch { /* stockage indisponible */ }
 }
