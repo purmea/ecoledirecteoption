@@ -48,7 +48,7 @@ const MATH: Partial<Record<KeyName, string>> = {
 const MATH_SHIFT: Partial<Record<KeyName, string>> = {
   exp: '[', ln: ']', log: '{', imag: '}', comma: ';', pow: '→',
   sin: 'asin(§)', cos: 'acos(§)', tan: 'atan(§)', pi: '=', sqrt: '<', square: '>',
-  lpar: '|§|', rpar: '!', mul: '×', div: '÷', ans: '!',
+  lpar: '|§|', rpar: '!', mul: '×', div: '÷',
 }
 const PY: Partial<Record<KeyName, string>> = {
   exp: 'exp(§)', ln: 'log(§)', log: 'log10(§)', imag: '1j', comma: ',', pow: '**',
@@ -176,7 +176,7 @@ export const KEY_ROWS: KeyCap[][] = [
     { key: 'd0', main: '0', alpha: '?', kind: 'num' },
     { key: 'dot', main: '.', alpha: '!', kind: 'num' },
     { key: 'ee', main: '×10ˣ', kind: 'num' },
-    { key: 'ans', main: 'ans', shift: '!', kind: 'num' },
+    { key: 'ans', main: 'ans', kind: 'num' },
     { key: 'exe', main: 'EXE', kind: 'exe' },
   ],
 ]
