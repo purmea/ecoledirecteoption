@@ -150,7 +150,7 @@ export default function Inference() {
   const [tab, setTab] = useState(0)
   const [tabFocus, setTabFocus] = useState(false)
   const ref = useKeepVisible(sel)
-  const table = useDataTable('inf:chi', ['Obs', 'Théo'], ['#0d7c72', '#e8604c'])
+  const table = useDataTable('inf:chi', ['Obs', 'Théo'], ['#b78a00', '#e8604c'])
   const k = KINDS[st.kind]
   const v: Record<string, number> = {}
   for (const f of k.fields) v[f.key] = st.vals[k.id]?.[f.key] ?? f.def
@@ -305,7 +305,7 @@ export default function Inference() {
             const inTail = (x: number) => R.alt === 'lt' ? x <= s : R.alt === 'gt' ? x >= s : Math.abs(x) >= Math.abs(s)
             ctx.fillStyle = '#e8604c66'
             for (let i = 0; i < w; i++) { const x = win.xmin + (win.xmax - win.xmin) * (i + 0.5) / w; if (inTail(x)) { const y = Math.min(pdf(x), ymax * 1.15); ctx.fillRect(i, Y(y), 1, Y(0) - Y(y)) } }
-            ctx.strokeStyle = '#0d7c72'; ctx.lineWidth = 1.8; ctx.beginPath()
+            ctx.strokeStyle = '#b78a00'; ctx.lineWidth = 1.8; ctx.beginPath()
             for (let i = 0; i <= w; i++) { const x = win.xmin + (win.xmax - win.xmin) * i / w; const y = Math.min(pdf(x), ymax * 1.15); if (i) ctx.lineTo(i, Y(y)); else ctx.moveTo(i, Y(y)) }
             ctx.stroke()
             ctx.strokeStyle = '#e8604c'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(X(s), 2); ctx.lineTo(X(s), Y(0)); ctx.stroke(); ctx.setLineDash([])
@@ -314,7 +314,7 @@ export default function Inference() {
             const win: Win = { xmin: R.lo - m * 0.6, xmax: R.hi + m * 0.6, ymin: -1, ymax: 1 }
             const { X } = mapper(win, w, h)
             ctx.strokeStyle = '#b6c0cb'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke()
-            ctx.strokeStyle = '#0d7c72'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(R.lo), h / 2); ctx.lineTo(X(R.hi), h / 2); ctx.stroke()
+            ctx.strokeStyle = '#b78a00'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(R.lo), h / 2); ctx.lineTo(X(R.hi), h / 2); ctx.stroke()
             ctx.lineWidth = 2
             for (const b of [R.lo, R.hi]) { ctx.beginPath(); ctx.moveTo(X(b), h / 2 - 9); ctx.lineTo(X(b), h / 2 + 9); ctx.stroke() }
             ctx.fillStyle = '#e8604c'; ctx.beginPath(); ctx.arc(X(R.est), h / 2, 4, 0, 7); ctx.fill()
@@ -327,7 +327,7 @@ export default function Inference() {
       <div className="scroll" ref={ref}>
         <div className="list">
           {R.rows.map(([a, b], i) => (
-            <Row key={i} selected={i === sel} value={<span style={{ fontFamily: 'var(--mono)', color: a === 'Conclusion' ? (R.reject ? 'var(--coral)' : 'var(--teal-d)') : '#1b232c', fontSize: 11.5 }}>{b}</span>}>{a}</Row>
+            <Row key={i} selected={i === sel} value={<span style={{ fontFamily: 'var(--mono)', color: a === 'Conclusion' ? (R.reject ? 'var(--coral)' : 'var(--acc-d)') : '#1b232c', fontSize: 11.5 }}>{b}</span>}>{a}</Row>
           ))}
         </div>
       </div>

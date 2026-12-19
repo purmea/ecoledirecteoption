@@ -17,16 +17,27 @@ const T = { teal: '#0E8A7E', indigo: '#4C55C9', coral: '#E8604C', amber: '#E3A12
 
 export const ICONS: Record<string, ReactNode> = {
   calculs: (
-    <Tile bg={T.teal}>
-      <text x="24" y="21" textAnchor="middle" fontSize="12.5" fontFamily="IBM Plex Mono" fontWeight="600" fill="#fff">7+3</text>
-      <rect x="11" y="25.5" width="26" height="2" rx="1" fill="#fff" opacity=".55" />
-      <text x="35" y="39" textAnchor="end" fontSize="12.5" fontFamily="IBM Plex Mono" fontWeight="700" fill="#BFF3EA">10</text>
-    </Tile>
+    <svg viewBox="0 0 48 48" className="app-icon">
+      <defs><clipPath id="calc-clip"><rect x="1" y="1" width="46" height="46" rx="12" /></clipPath></defs>
+      <g clipPath="url(#calc-clip)">
+        <rect x="1" y="1" width="46" height="46" fill="#fff" />
+        <rect x="1" y="24" width="23" height="23" fill="#F5B80B" />
+        <path d="M24 1 V47 M1 24 H47" stroke="#d5dce3" strokeWidth="1.5" />
+      </g>
+      <rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#d5dce3" />
+      <g stroke={T.ink} strokeWidth="2.6" strokeLinecap="round">
+        <path d="M12.5 7.5 V17.5 M7.5 12.5 H17.5" />
+        <path d="M30.5 12.5 H40.5" />
+        <path d="M31.8 31.8 L39.2 39.2 M39.2 31.8 L31.8 39.2" />
+        <path d="M7.5 32.5 H17.5 M7.5 38.5 H17.5" />
+      </g>
+    </svg>
   ),
   grapheur: (
-    <Tile bg={T.indigo}>
-      <path d="M8 24 H40 M24 8 V40" stroke="#fff" strokeOpacity=".5" strokeWidth="1.6" />
-      <path d="M8 30 C 13 14, 18 14, 24 24 S 35 34, 40 18" fill="none" stroke="#FFB4A6" strokeWidth="3" strokeLinecap="round" />
+    <Tile bg="#fff" light>
+      <path d={[9, 16, 32, 39].map((v) => `M${v} 4 V44 M4 ${v} H44`).join(' ')} stroke="#e1e6ec" strokeWidth="1.2" />
+      <path d="M24 4 V44 M4 24 H44" stroke="#9aa6b2" strokeWidth="1.5" />
+      <path d="M6 33 C 12 12, 18 12, 24 24 S 36 36, 42 14" fill="none" stroke={T.indigo} strokeWidth="3" strokeLinecap="round" />
     </Tile>
   ),
   python: (

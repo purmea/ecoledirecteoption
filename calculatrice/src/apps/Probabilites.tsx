@@ -20,7 +20,7 @@ const pos = (v: number) => v > 0
 const prob = (v: number) => v >= 0 && v <= 1
 
 const th = (d: string, fill = true) => (
-  <svg viewBox="0 0 28 16" className="dthumb"><path d="M1 15.5 H27" stroke="#b6c0cb" strokeWidth="1" /><path d={d} fill={fill ? '#0d7c7244' : 'none'} stroke="#0d7c72" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+  <svg viewBox="0 0 28 16" className="dthumb"><path d="M1 15.5 H27" stroke="#b6c0cb" strokeWidth="1" /><path d={d} fill={fill ? '#f5b80b55' : 'none'} stroke="#b78a00" strokeWidth="1.5" strokeLinejoin="round" /></svg>
 )
 const bars = (hs: number[]) => (
   <svg viewBox="0 0 28 16" className="dthumb">{hs.map((h, i) => <rect key={i} x={2 + i * 3.4} y={15.5 - h} width="2.4" height={h} fill="#e8604c" rx=".5" />)}</svg>
@@ -221,7 +221,7 @@ export default function Probabilites() {
             ctx.lineTo(i, Y(isFinite(y) ? y : 0))
           }
           if (started) { ctx.lineTo(w, Y(0)); ctx.closePath(); ctx.fill() }
-          ctx.strokeStyle = '#0d7c72'; ctx.lineWidth = 2; ctx.beginPath()
+          ctx.strokeStyle = '#b78a00'; ctx.lineWidth = 2; ctx.beginPath()
           for (let i = 0; i <= w; i++) { const x = win.xmin + (win.xmax - win.xmin) * i / w; const y = Math.min(d.pdf(x, P), ymax * 1.5); if (i) ctx.lineTo(i, Y(isFinite(y) ? y : 0)); else ctx.moveTo(i, Y(isFinite(y) ? y : 0)) }
           ctx.stroke()
         }

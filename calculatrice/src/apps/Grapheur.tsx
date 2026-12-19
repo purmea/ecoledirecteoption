@@ -379,7 +379,7 @@ export default function Grapheur() {
               const label = d.kind === 'polar' ? `r${d.name.toUpperCase() === d.name ? '' : ''}(θ)=` : d.kind === 'param' ? `${d.name}:` : `${d.name}(x)=`
               return (
                 <Row key={d.name} selected={isSel} style={{ minHeight: d.kind === 'param' ? 40 : 30, opacity: d.active ? 1 : 0.5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 3, background: d.color, flex: 'none', outline: isSel && col === 0 ? '2px solid #0d7c72' : 'none', outlineOffset: 2 }} />
+                  <span style={{ width: 9, height: 9, borderRadius: 3, background: d.color, flex: 'none', outline: isSel && col === 0 ? '2px solid #b78a00' : 'none', outlineOffset: 2 }} />
                   <span style={{ fontFamily: 'var(--mono)', color: d.color, fontWeight: 600 }}>{label}</span>
                   {editing?.idx === i ? (
                     <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
