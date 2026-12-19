@@ -1,0 +1,75 @@
+// Lyra pour NumWorks : dessin à l'écran (couleurs, texte, formes, barre d'état, menus).
+#ifndef LYRA_UI_H
+#define LYRA_UI_H
+
+#include <eadk.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#define SCR_W 320
+#define SCR_H 240
+#define SB_H 18
+
+typedef uint16_t color_t;
+#define RGB(r, g, b) ((color_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+
+// Palette Lyra (accent jaune)
+#define C_ACC RGB(0xf5, 0xb8, 0x0b)
+#define C_ACC_S RGB(0xb7, 0x8a, 0x00)
+#define C_ACC_D RGB(0x7a, 0x5a, 0x00)
+#define C_ACC_L RGB(0xfd, 0xee, 0xb8)
+#define C_ACC_LL RGB(0xff, 0xf8, 0xe2)
+#define C_INK RGB(0x1b, 0x23, 0x2c)
+#define C_MUTED RGB(0x6a, 0x76, 0x84)
+#define C_LINE RGB(0xdd, 0xe3, 0xe9)
+#define C_BG2 RGB(0xf3, 0xf5, 0xf8)
+#define C_WHITE RGB(0xff, 0xff, 0xff)
+#define C_CORAL RGB(0xe8, 0x60, 0x4c)
+#define C_INDIGO RGB(0x4c, 0x55, 0xc9)
+#define C_GRID RGB(0xe9, 0xed, 0xf1)
+#define C_AXIS RGB(0x9a, 0xa6, 0xb2)
+
+// Accents écrits en marques combinées (la police système n'a pas les lettres accentuées)
+#define E_AIGU "e\xcc\x81"
+#define E_GRAVE "e\xcc\x80"
+#define E_MAJ_AIGU "E\xcc\x81"
+#define A_GRAVE "a\xcc\x80"
+
+#define FONT_LW 10
+#define FONT_LH 18
+#define FONT_SW 7
+#define FONT_SH 14
+
+typedef struct { int x, y, w, h; } rect_t;
+
+void ui_clip(int x, int y, int w, int h);
+void ui_noclip(void);
+void fill(int x, int y, int w, int h, color_t c);
+void fill_round(int x, int y, int w, int h, int r, color_t c);
+void stroke_round(int x, int y, int w, int h, int r, color_t c, color_t inside);
+void pixel(int x, int y, color_t c);
+void line(int x0, int y0, int x1, int y1, color_t c);
+int text_len(const char *s);              // nombre de caractères affichés
+int text_w(const char *s, bool large);
+void text(const char *s, int x, int y, bool large, color_t fg, color_t bg);
+void text_center(const char *s, int cx, int y, bool large, color_t fg, color_t bg);
+void text_right(const char *s, int rx, int y, bool large, color_t fg, color_t bg);
+
+// Barre d'état : unité d'angle et modificateurs à gauche, titre au centre
+// (les applications externes n'ont pas accès au niveau de batterie)
+void status_bar(const char *title);
+extern int g_shift, g_alpha;   // indicateurs de modificateurs (pour l'affichage)
+
+// Événements : renvoie l'événement suivant (EV_NONE à l'expiration du délai)
+#define EV_NONE 0xFFFF
+eadk_event_t next_event(int timeout_ms);
+
+// Menu déroulant bloquant : renvoie l'indice choisi ou -1
+int menu(const char *title, const char *const *items, int n, int sel);
+// Message bref en bas de l'écran
+void toast(const char *msg);
+
+// Onglets en haut de l'écran
+void tabs(const char *const *names, int n, int sel, bool focused);
+
+#endif
