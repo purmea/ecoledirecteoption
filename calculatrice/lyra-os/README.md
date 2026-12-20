@@ -42,17 +42,26 @@ nouvelle installation les efface.
 
 Il faut la page `installer-lyra.html` (créée par `construire.sh`, voir plus bas).
 
-1. Sur la calculatrice, vérifier la version du système officiel (Paramètres > À propos).
-   Elle doit être **exactement** celle indiquée sur la page d'installation (26.1.0 pour
-   l'instant). Sinon, mettre à jour la calculatrice sur my.numworks.com, ou recompiler
-   Lyra pour sa version.
+1. Sur la calculatrice (système officiel), noter la version : Paramètres > À propos.
 2. Ouvrir `installer-lyra.html` avec Google Chrome ou Microsoft Edge sur un ordinateur
    (WebUSB n'existe pas dans Firefox ni Safari). Fermer les onglets my.numworks.com.
-3. Brancher la calculatrice en USB, cliquer sur « Installer Lyra » et choisir la
+3. Taper la version notée dans la case prévue (26.4.1 par défaut).
+4. Brancher la calculatrice en USB, cliquer sur « Installer Lyra » et choisir la
    calculatrice. La page reconnaît le modèle (n0110, n0115 ou n0120) et l'emplacement libre,
    écrit Lyra puis la lance.
-4. La calculatrice affiche l'avertissement « UNOFFICIAL SOFTWARE » de NumWorks : appuyer
+5. La calculatrice affiche l'avertissement « UNOFFICIAL SOFTWARE » de NumWorks : appuyer
    sur une touche pour démarrer Lyra.
+
+Pourquoi la version : le système officiel ne lance un logiciel non officiel que si
+celui-ci annonce exactement la même version que lui (sinon il affiche « OFFICIAL UPGRADE
+REQUIRED »). La page écrit la version tapée dans l'en-tête de Lyra avant de l'envoyer. Les
+appels entre Lyra et le système (`svcall.h`, `userland_header.h`, `kernel_header.h`,
+`trampoline.h` du dépôt public) sont identiques en 25.2.2 et en 26.1.0 : Lyra est prévue pour
+les versions 25 et 26. Une autre version peut être tapée, sans garantie.
+
+En cas de problème, la page dit quoi faire (écran « Calculatrice connectée » absent, câble
+qui ne transfère pas les données, autre onglet qui utilise la calculatrice, logiciel non
+officiel déjà en marche…).
 
 L'installation efface la plupart des données de la calculatrice (scripts Python compris).
 
@@ -89,8 +98,8 @@ Il faut sous Debian/Ubuntu :
 sudo apt install build-essential git python3-venv pkg-config imagemagick gcc-arm-none-eabi libnewlib-arm-none-eabi libedit-dev libfreetype6-dev libjpeg-dev libpng-dev libx11-dev libxext-dev
 ```
 
-La version du système officiel exigée par la calculatrice est celle de la version
-d'Epsilon choisie dans `construire.sh` (variable `COMMIT`).
+Les fichiers `.dfu` annoncent la version 26.4.1 (changer avec `VERSION_OS=25.2.2 ./construire.sh`) ;
+la page d'installation la remplace par celle que l'utilisateur tape.
 
 ## Organisation
 

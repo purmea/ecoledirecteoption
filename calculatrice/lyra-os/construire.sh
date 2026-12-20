@@ -38,7 +38,9 @@ if [ "$(git -C "$EPS" rev-parse HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
   git -C "$EPS" fetch -q --depth 1 origin "$COMMIT"
   git -C "$EPS" checkout -q "$COMMIT"
 fi
-VERSION="$(sed -n 's/^APP_VERSION := //p' "$EPS/epsilon/Makefile")"
+# Version du système officiel annoncée par défaut dans l'en-tête de Lyra. La page
+# d'installation la remplace par celle que l'utilisateur tape (voir README).
+VERSION="${VERSION_OS:-26.4.1}"
 
 # 2. MicroPython (application Python de Lyra) : sources du cœur à une version fixe,
 #    préparées dans python/micropython_embed (non suivi par git)
@@ -105,7 +107,9 @@ fi
 if [ "${1:-}" != simulateur ]; then
   for modele in n0110 n0115 n0120; do
     echo "Calculatrice $modele…"
-    make -s -j"$JOBS" PLATFORM="$modele" lyra.A.dfu lyra.B.dfu
+    # l'en-tête (version attendue) est recompilé à chaque fois
+    rm -f "output/release/$modele/shared/ion/src/device/userland/drivers/userland_header.cpp.o"
+    make -s -j"$JOBS" PLATFORM="$modele" APP_VERSION="$VERSION" lyra.A.dfu lyra.B.dfu
     mkdir -p "$SORTIE/dfu/$modele"
     cp "output/release/$modele/lyra.A.dfu" "output/release/$modele/lyra.B.dfu" "$SORTIE/dfu/$modele/"
   done
@@ -113,5 +117,5 @@ if [ "${1:-}" != simulateur ]; then
 fi
 
 echo
-echo "Terminé (système officiel requis sur la calculatrice : $VERSION)."
+echo "Terminé (version annoncée par défaut : $VERSION ; la page d'installation l'adapte)."
 ls -1 "$SORTIE"
