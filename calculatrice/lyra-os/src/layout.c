@@ -371,7 +371,16 @@ void lay_measure(dnode_t *d, bool small) {
   }
 }
 
+static void draw_(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg);
+
+// Expressions en chasse fixe (comme la saisie)
 void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg) {
+  bool m = text_mono(true);
+  draw_(d, x, y, small, fg, bg);
+  text_mono(m);
+}
+
+static void draw_(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg) {
   if (!d) return;
   int cw = CW(small), ch = CH(small);
   switch (d->t) {
@@ -380,19 +389,19 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
       break;
     case D_ROW:
       for (dnode_t *c = d->a; c; c = c->next) {
-        lay_draw(c, x, y + d->mid - c->mid, small, fg, bg);
+        draw_(c, x, y + d->mid - c->mid, small, fg, bg);
         x += c->w;
       }
       break;
     case D_FRAC:
-      lay_draw(d->a, x + (d->w - d->a->w) / 2, y, small, fg, bg);
+      draw_(d->a, x + (d->w - d->a->w) / 2, y, small, fg, bg);
       fill(x + 1, y + d->a->h + 2, d->w - 2, 1, fg);
-      lay_draw(d->b, x + (d->w - d->b->w) / 2, y + d->a->h + 5, small, fg, bg);
+      draw_(d->b, x + (d->w - d->b->w) / 2, y + d->a->h + 5, small, fg, bg);
       break;
     case D_POW: {
       int ov = pow_ov(d), y0 = d->b->h - ov;
-      lay_draw(d->a, x, y + y0, small, fg, bg);
-      lay_draw(d->b, x + d->a->w + 1, y, true, fg, bg);
+      draw_(d->a, x, y + y0, small, fg, bg);
+      draw_(d->b, x + d->a->w + 1, y, true, fg, bg);
       break;
     }
     case D_SQRT: {
@@ -401,17 +410,17 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
       line(x + 2, m, x + 4, y + h - 1, fg);
       line(x + 4, y + h - 1, x + 7, y, fg);
       fill(x + 7, y, d->w - 8, 1, fg);
-      lay_draw(d->a, x + 8, y + 3, small, fg, bg);
+      draw_(d->a, x + 8, y + 3, small, fg, bg);
       break;
     }
     case D_BIG:
-      lay_draw(d->b, x + (d->w - d->b->w) / 2, y, true, fg, bg);
+      draw_(d->b, x + (d->w - d->b->w) / 2, y, true, fg, bg);
       text(d->s, x + (d->w - cw) / 2, y + d->b->h, !small, fg, bg);
-      lay_draw(d->a, x + (d->w - d->a->w) / 2, y + d->b->h + ch, true, fg, bg);
+      draw_(d->a, x + (d->w - d->a->w) / 2, y + d->b->h + ch, true, fg, bg);
       break;
     case D_SUB:
-      lay_draw(d->a, x, y, small, fg, bg);
-      lay_draw(d->b, x + d->a->w + 1, y + d->a->h - d->b->h / 2, true, fg, bg);
+      draw_(d->a, x, y, small, fg, bg);
+      draw_(d->b, x + d->a->w + 1, y + d->a->h - d->b->h / 2, true, fg, bg);
       break;
     case D_MAT: {
       int gap = small ? 6 : 10, h = d->h;
@@ -436,7 +445,7 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
           int cw2 = 0, k = 0;
           for (const dnode_t *q = d->a; q; q = q->next, k++)
             if (k % d->cols == j && q->w > cw2) cw2 = q->w;
-          lay_draw(c, cxx + (cw2 - c->w) / 2, cy + above - c->mid, small, fg, bg);
+          draw_(c, cxx + (cw2 - c->w) / 2, cy + above - c->mid, small, fg, bg);
           cxx += cw2 + gap;
         }
         cy += above + below + 3;
@@ -447,7 +456,7 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
       if (d->a->h <= ch) {
         int ty = y + d->mid - ch / 2;
         text("(", x, ty, !small, fg, bg);
-        lay_draw(d->a, x + cw, y + d->mid - d->a->mid, small, fg, bg);
+        draw_(d->a, x + cw, y + d->mid - d->a->mid, small, fg, bg);
         text(")", x + cw + d->a->w, ty, !small, fg, bg);
       } else {
         int h = d->h;
@@ -457,7 +466,7 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
           pixel(x + 1 + dx, y + r, fg);
           pixel(x + d->w - 2 - dx, y + r, fg);
         }
-        lay_draw(d->a, x + 6, y + 1, small, fg, bg);
+        draw_(d->a, x + 6, y + 1, small, fg, bg);
       }
       break;
   }

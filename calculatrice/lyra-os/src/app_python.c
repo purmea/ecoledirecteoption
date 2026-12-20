@@ -1053,6 +1053,7 @@ void app_python(void) {
   s_stack_top = &top;
   (void)s_top_marker;
   ui_begin_direct();
+  text_mono(true);  // code et console en chasse fixe
   lyra_py_forget();
   con_clear();
   s_need_restart = false;

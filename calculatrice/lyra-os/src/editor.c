@@ -121,6 +121,7 @@ static int chars_before(const char *s, int bytes) {
 }
 
 void ed_draw(editor_t *e, int x, int y, int w, const char *prefix, bool caret, color_t bg) {
+  bool m = text_mono(true);
   fill(x, y, w, FONT_LH + 2, bg);
   int px = 0;
   if (prefix) {
@@ -144,6 +145,7 @@ void ed_draw(editor_t *e, int x, int y, int w, const char *prefix, bool caret, c
   if (e->first > 0) fill(x + px, y, 2, FONT_LH, C_ACC);
   if (b2 < e->len) fill(x + w - 2, y, 2, FONT_LH, C_ACC);
   if (caret) fill(x + px + (cc - e->first) * FONT_LW - 1, y, 2, FONT_LH, C_INK);
+  text_mono(m);
 }
 
 bool prompt(const char *title, const char *label, char *out, int max) {

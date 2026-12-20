@@ -98,6 +98,19 @@ def main():
         for i in range(0, len(octets), 24):
             out.append(', '.join(str(b) for b in octets[i:i + 24]) + ',')
         out.append('};')
+        # largeur réelle de chaque caractère (écriture proportionnelle) :
+        # (première colonne utilisée << 4) | nombre de colonnes
+        met = []
+        for c, g in zip(cps, glyphes):
+            bb = g.point(lambda v: 255 if v > 24 else 0).getbbox()
+            if c in (0x20, 0xA0) or not bb:
+                met.append(min(w // 2 - 1, 15))  # espace
+            else:
+                met.append((bb[0] << 4) | (bb[2] - bb[0]))
+        out.append('const uint8_t FONT_%sM[%d] = {' % (k, len(met)))
+        for i in range(0, len(met), 24):
+            out.append(', '.join(str(b) for b in met[i:i + 24]) + ',')
+        out.append('};')
         if apercu:
             cols = 32
             rows = (len(glyphes) + cols - 1) // cols

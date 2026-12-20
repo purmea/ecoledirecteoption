@@ -5,13 +5,13 @@
 #include "ui.h"
 
 enum {
-  R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_LED, R_SLEEP, R_ACCESS, R_PYFONT,
+  R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_SLEEP, R_ACCESS, R_PYFONT,
   R_LANG, R_COUNTRY, R_ABOUT, R_RESET, NROWS
 };
 
 static const char *const LABELS[NROWS] = {
     "Unit" E_AIGU " d'angle", "Format r" E_AIGU "sultat", "Format " E_AIGU "criture",
-    "Forme complexe", "Luminosit" E_AIGU, "LED", "Mise en veille", "Accessibilit" E_AIGU,
+    "Forme complexe", "Luminosit" E_AIGU, "Mise en veille", "Accessibilit" E_AIGU,
     "Police Python", "Langue", "Pays", A_GRAVE_MAJ " propos", "Restaurer la calculatrice"};
 
 static const char *const ANGLES[3] = {"Radians", "Degr" E_AIGU "s", "Grades"};
@@ -19,26 +19,91 @@ static const char *const DISPLAYS[3] = {"D" E_AIGU "cimal", "Scientifique", "Ing
 static const char *const EDITIONS[2] = {"Naturelle", "En ligne"};
 static const char *const COMPLEXES[3] = {"R" E_AIGU "el", "Alg" E_AIGU "brique", "Exponentielle"};
 static const char *const SLEEPS[4] = {"30 secondes", "1 minute", "2 minutes", "5 minutes"};
-static const char *const LEDS[5] = {"\xc3\x89teinte", "Bleue", "Violette", "Blanche", "Cyan"};
 static const char *const PYFONTS[2] = {"Grande", "Petite"};
 static const char *const COUNTRIES[] = {
     "France", "Belgique", "Suisse", "Luxembourg", "Canada", "Maroc", "Alg" E_AIGU "rie",
     "Tunisie", "S" E_AIGU "n" E_AIGU "gal", "C" "\xc3\xb4" "te d'Ivoire", "Autre pays"};
 #define NCOUNTRIES ((int)(sizeof COUNTRIES / sizeof COUNTRIES[0]))
 
-#define ROW_H 26
-#define LIST_Y (SB_H + 8)
-#define VISIBLE 8
+#define ROW_H 34
+#define MARGIN 10
+#define GAP 14
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+/* Liste au style des réglages : cases blanches bordées sur fond clair,
+ * libellé en grand et noir, valeur en petit et gris foncé, petite flèche
+ * jaune. gap : indice après lequel un espace sépare deux groupes. */
+typedef struct {
+  const char *const *labels;
+  const char *(*value)(int i, char *b);
+  int n, gap, check, slider;
+  bool chevron;
+} list_t;
+
+static int row_y(const list_t *L, int i) {
+  return MARGIN + i * ROW_H + (L->gap >= 0 && i > L->gap ? GAP : 0);
+}
+
+static void chevron(int x, int cy, color_t bg) {
+  for (int k = 0; k < 4; k++) fill(x + k, cy - 3 + k, 1, 7 - 2 * k, C_ACC);
+  (void)bg;
+}
+
+static void draw_list(const list_t *L, int sel, int *scroll) {
+  int area = SCR_H - SB_H;
+  int total = row_y(L, L->n - 1) + ROW_H + MARGIN;
+  int sy = row_y(L, sel);
+  if (sy - MARGIN < *scroll) *scroll = sy - MARGIN - (L->gap >= 0 && sel == L->gap + 1 ? GAP : 0);
+  if (sy + ROW_H + MARGIN > *scroll + area) *scroll = sy + ROW_H + MARGIN - area;
+  if (*scroll > total - area) *scroll = total - area;
+  if (*scroll < 0) *scroll = 0;
+  fill(0, SB_H, SCR_W, area, C_BG2);
+  ui_clip(0, SB_H, SCR_W, area);
+  char b[40];
+  for (int i = 0; i < L->n; i++) {
+    int y = SB_H + row_y(L, i) - *scroll;
+    if (y + ROW_H < SB_H || y > SCR_H) continue;
+    bool s = i == sel;
+    color_t bg = s ? C_SEL : C_WHITE;
+    bool first = i == 0 || (L->gap >= 0 && i == L->gap + 1);
+    if (first) fill(MARGIN, y - 1, SCR_W - 2 * MARGIN, 1, C_LINE);
+    fill(MARGIN, y, 1, ROW_H, C_LINE);
+    fill(SCR_W - MARGIN - 1, y, 1, ROW_H, C_LINE);
+    fill(MARGIN, y + ROW_H - 1, SCR_W - 2 * MARGIN, 1, C_LINE);
+    fill(MARGIN + 1, y, SCR_W - 2 * MARGIN - 2, ROW_H - 1, bg);
+    int ty = y + (ROW_H - 1 - FONT_LH) / 2;
+    text(L->labels[i], MARGIN + 10, ty, true, C_INK, bg);
+    int rx = SCR_W - MARGIN - 10;
+    if (L->chevron && i != L->slider) {
+      chevron(rx - 4, y + ROW_H / 2, bg);
+      rx -= 12;
+    }
+    if (i == L->slider) {
+      int bw = 90, bx = rx - bw, by = y + ROW_H / 2 - 2;
+      int k = clampi(g_settings.brightness, 1, 10) * bw / 10;
+      fill(bx, by, bw, 4, C_LINE);
+      fill(bx, by, k, 4, C_ACC);
+      fill_round(bx + k - 5, by - 4, 10, 12, 5, C_DARKG);
+      continue;
+    }
+    if (i == L->check) {
+      text("\xe2\x9c\x93", rx - FONT_SW, y + (ROW_H - 1 - FONT_SH) / 2, false, C_DARKG, bg);
+      continue;
+    }
+    const char *v = L->value ? L->value(i, b) : "";
+    if (*v) text_right(v, rx, y + (ROW_H - 1 - FONT_SH) / 2, false, C_DARKG, bg);
+  }
+  ui_noclip();
+}
+
 static const char *value(int r, char *b) {
+  (void)b;
   switch (r) {
     case R_ANGLE: return ANGLES[clampi(g_settings.angle, 0, 2)];
     case R_DISPLAY: return DISPLAYS[clampi(g_settings.display, 0, 2)];
     case R_EDITION: return EDITIONS[g_settings.linear ? 1 : 0];
     case R_COMPLEX: return COMPLEXES[clampi(g_settings.complex, 0, 2)];
-    case R_LED: return LEDS[clampi(g_settings.led, 0, 4)];
     case R_SLEEP: return SLEEPS[clampi(g_settings.sleep, 0, 3)];
     case R_ACCESS: return g_settings.dark ? "Mode sombre" : "";
     case R_PYFONT: return PYFONTS[g_settings.py_small ? 1 : 0];
@@ -48,64 +113,21 @@ static const char *value(int r, char *b) {
   }
 }
 
-static void draw(int sel, int top) {
+static void draw(int sel, int *scroll) {
   status_bar("PARAM" E_MAJ_GRAVE "TRES");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
-  int y = LIST_Y;
-  fill(6, y - 1, SCR_W - 12, VISIBLE * ROW_H + 1, C_LINE);
-  char b[24];
-  for (int k = 0; k < VISIBLE && top + k < NROWS; k++, y += ROW_H) {
-    int i = top + k;
-    bool s = i == sel;
-    color_t bg = s ? C_ACC : C_WHITE;
-    fill(7, y, SCR_W - 14, ROW_H - 1, bg);
-        text(LABELS[i], 16, y + 6, false, C_INK, bg);
-    if (i == R_BRIGHT) {
-      // curseur : flèches gauche et droite
-      int bx = SCR_W - 132, bw = 110, by = y + ROW_H / 2 - 2;
-      int k = clampi(g_settings.brightness, 1, 10) * bw / 10;
-      fill(bx, by, bw, 4, s ? C_WHITE : C_LINE);
-      fill(bx, by, k, 4, s ? C_INK : C_ACC);
-      fill_round(bx + k - 6, by - 5, 12, 14, 6, s ? C_INK : C_MUTED);
-      continue;
-    }
-    text_right(value(i, b), SCR_W - 28, y + 6, false, s ? C_INK : C_MUTED, bg);
-    text(">", SCR_W - 20, y + 6, false, s ? C_INK : C_MUTED, bg);
-  }
-  // barre de défilement
-  int h = VISIBLE * ROW_H, bh = h * VISIBLE / NROWS;
-  fill(SCR_W - 4, LIST_Y, 2, h, C_LINE);
-  fill(SCR_W - 4, LIST_Y + (h - bh) * top / (NROWS - VISIBLE), 2, bh, C_MUTED);
+  list_t L = {LABELS, value, NROWS, R_COMPLEX, -1, R_BRIGHT, true};
+  draw_list(&L, sel, scroll);
 }
-
-#define PAGE_Y (SB_H + 26)
-#define PAGE_VISIBLE 7
 
 /* Rubrique ouverte en pleine page : liste des choix, le choix actuel est
  * coché. Renvoie le choix, ou -1 avec retour. */
 static int page(const char *title, const char *const *items, int n, int cur) {
-  int sel = cur >= 0 && cur < n ? cur : 0, top = 0;
+  (void)title;
+  int sel = cur >= 0 && cur < n ? cur : 0, scroll = 0;
   for (;;) {
-    if (sel < top) top = sel;
-    if (sel >= top + PAGE_VISIBLE) top = sel - PAGE_VISIBLE + 1;
     status_bar("PARAM" E_MAJ_GRAVE "TRES");
-    fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
-    text(title, 12, SB_H + 6, false, C_MUTED, C_WHITE);
-    int vis = n < PAGE_VISIBLE ? n : PAGE_VISIBLE, y = PAGE_Y;
-    fill(6, y - 1, SCR_W - 12, vis * ROW_H + 1, C_LINE);
-    for (int k = 0; k < vis; k++, y += ROW_H) {
-      int i = top + k;
-      bool s = i == sel;
-      color_t bg = s ? C_ACC : C_WHITE;
-      fill(7, y, SCR_W - 14, ROW_H - 1, bg);
-      text(items[i], 16, y + 6, false, C_INK, bg);
-      if (i == cur) text("\xe2\x9c\x93", SCR_W - 24, y + 6, false, C_INK, bg);
-    }
-    if (n > PAGE_VISIBLE) {
-      int h = vis * ROW_H, bh = h * PAGE_VISIBLE / n;
-      fill(SCR_W - 4, PAGE_Y, 2, h, C_LINE);
-      fill(SCR_W - 4, PAGE_Y + (h - bh) * top / (n - PAGE_VISIBLE), 2, bh, C_MUTED);
-    }
+    list_t L = {items, 0, n, -1, cur, -1, true};
+    draw_list(&L, sel, &scroll);
     ev_t e = next_event(-1);
     if (e == K_UP && sel > 0) sel--;
     else if (e == K_DOWN && sel < n - 1) sel++;
@@ -114,31 +136,23 @@ static int page(const char *title, const char *const *items, int n, int cur) {
   }
 }
 
-static void wait_back(void) {
-  for (;;) {
-    ev_t e = next_event(-1);
-    if (e == K_BACK || e == K_OK || e == K_EXE || e == K_LEFT) return;
-  }
+static const char *about_value(int i, char *b) {
+  (void)b;
+  return plat_info(i);
 }
 
 static void about(void) {
-  status_bar("PARAM" E_MAJ_GRAVE "TRES");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
-  text(A_GRAVE_MAJ " propos", 12, SB_H + 6, false, C_MUTED, C_WHITE);
-  const char *labels[3] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
-  const char *values[3] = {"Lyra", plat_info(1), plat_info(2)};
-  int y = SB_H + 26;
-  fill(6, y - 1, SCR_W - 12, 3 * ROW_H + 1, C_LINE);
-  for (int i = 0; i < 3; i++, y += ROW_H) {
-    fill(7, y, SCR_W - 14, ROW_H - 1, C_WHITE);
-    text(labels[i], 16, y + 6, false, C_INK, C_WHITE);
-    text_right(values[i], SCR_W - 16, y + 6, false, C_MUTED, C_WHITE);
+  static const char *const labels[3] = {"Version du logiciel", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
+  int sel = 0, scroll = 0;
+  for (;;) {
+    status_bar("PARAM" E_MAJ_GRAVE "TRES");
+    list_t L = {labels, about_value, 3, -1, -1, -1, false};
+    draw_list(&L, sel, &scroll);
+    ev_t e = next_event(-1);
+    if (e == K_UP && sel > 0) sel--;
+    else if (e == K_DOWN && sel < 2) sel++;
+    else if (e == K_BACK || e == K_LEFT) return;
   }
-  y += 12;
-  text("Police : Source Code Pro (SIL OFL 1.1)", 12, y, false, C_MUTED, C_WHITE);
-  text("MicroPython (licence MIT)", 12, y + 16, false, C_MUTED, C_WHITE);
-  text("Pour quitter Lyra : RESET au dos.", 12, y + 32, false, C_MUTED, C_WHITE);
-  wait_back();
 }
 
 // Efface toutes les données de Lyra (calculs, fonctions, listes, scripts…)
@@ -155,7 +169,6 @@ static void reset_all(void) {
   settings_t d = SETTINGS_DEFAULT;
   g_settings = d;
   plat_set_brightness(g_settings.brightness);
-  plat_led(g_settings.led);
 }
 
 static void digits_menu(void) {
@@ -196,13 +209,6 @@ static void choose(int r) {
       if (c >= 0) g_settings.complex = c;
       break;
     }
-    case R_LED:
-      c = page(LABELS[r], LEDS, 5, clampi(g_settings.led, 0, 4));
-      if (c >= 0) {
-        g_settings.led = c;
-        plat_led(c);
-      }
-      break;
     case R_SLEEP:
       c = page(LABELS[r], SLEEPS, 4, clampi(g_settings.sleep, 0, 3));
       if (c >= 0) g_settings.sleep = c;
@@ -233,11 +239,9 @@ static void choose(int r) {
 }
 
 void app_parametres(void) {
-  int sel = 0, top = 0;
+  int sel = 0, scroll = 0;
   for (;;) {
-    if (sel < top) top = sel;
-    if (sel >= top + VISIBLE) top = sel - VISIBLE + 1;
-    draw(sel, top);
+    draw(sel, &scroll);
     ev_t e = next_event(-1);
     if (e == K_UP) { if (sel > 0) sel--; }
     else if (e == K_DOWN) { if (sel < NROWS - 1) sel++; }

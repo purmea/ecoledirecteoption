@@ -243,7 +243,39 @@ int text_len(const char *s) {
   return n;
 }
 
-int text_w(const char *s, bool large) { return text_len(s) * (large ? FONT_LW : FONT_SW); }
+// Écriture proportionnelle (1 point entre les lettres) ou à chasse fixe
+static bool s_mono = false;
+bool text_mono(bool on) {
+  bool old = s_mono;
+  s_mono = on;
+  return old;
+}
+
+static int glyph_index(uint32_t cp);
+// Première colonne et largeur du caractère (proportionnel)
+static void metrics(uint32_t cp, bool large, int *left, int *w) {
+  int i = glyph_index(cp);
+  if (i < 0) i = glyph_index('?');
+  uint8_t m = (large ? FONT_LM : FONT_SM)[i];
+  if (cp == ' ' || cp == 0xA0) { *left = 0; *w = m & 15; return; }
+  *left = m >> 4;
+  *w = m & 15;
+}
+
+static uint32_t next_cp(const char **ps);
+
+int text_w(const char *s, bool large) {
+  if (s_mono) return text_len(s) * (large ? FONT_LW : FONT_SW);
+  int w = 0;
+  while (*s) {
+    uint32_t cp = next_cp(&s);
+    if (!cp) continue;
+    int l, cw;
+    metrics(cp, large, &l, &cw);
+    w += cw + 1;
+  }
+  return w > 0 ? w - 1 : 0;
+}
 
 // Lettre accentuée équivalente à « base + marque combinée » (0 si aucune)
 static uint32_t compose(uint32_t base, uint32_t mark) {
@@ -265,22 +297,43 @@ static uint32_t compose(uint32_t base, uint32_t mark) {
   return T[m][p - vowels];
 }
 
-static const uint8_t *glyph(uint32_t cp, bool large) {
+static int glyph_index(uint32_t cp) {
   int lo = 0, hi = FONT_COUNT - 1;
   while (lo <= hi) {
     int mid = (lo + hi) / 2;
-    if (FONT_CODES[mid] == cp) {
-      int bytes = large ? (FONT_LW * FONT_LH + 1) / 2 : (FONT_SW * FONT_SH + 1) / 2;
-      return (large ? FONT_L : FONT_S) + mid * bytes;
-    }
+    if (FONT_CODES[mid] == cp) return mid;
     if (FONT_CODES[mid] < cp) lo = mid + 1;
     else hi = mid - 1;
   }
-  return 0;
+  return -1;
 }
 
-static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_t bg) {
-  int w = large ? FONT_LW : FONT_SW, h = large ? FONT_LH : FONT_SH;
+static const uint8_t *glyph(uint32_t cp, bool large) {
+  int i = glyph_index(cp);
+  if (i < 0) return 0;
+  int bytes = large ? (FONT_LW * FONT_LH + 1) / 2 : (FONT_SW * FONT_SH + 1) / 2;
+  return (large ? FONT_L : FONT_S) + i * bytes;
+}
+
+// Caractère suivant (lettre + marque combinée réunies) ; 0 pour une marque isolée
+static uint32_t next_cp(const char **ps) {
+  uint32_t cp, nx = 0;
+  *ps += utf8(*ps, &cp);
+  if (cp >= 0x300 && cp <= 0x36F) return 0;
+  if (**ps) {
+    int k = utf8(*ps, &nx);
+    if (nx >= 0x300 && nx <= 0x36F) {
+      uint32_t c2 = compose(cp, nx);
+      if (c2) cp = c2;
+      *ps += k;
+    }
+  }
+  return cp;
+}
+
+// Colonnes c0 à c0+w-1 du caractère, tracées à partir de x
+static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_t bg, int c0, int w) {
+  int gw = large ? FONT_LW : FONT_SW, h = large ? FONT_LH : FONT_SH;
   if (!s_buf) {
     // le caractère est tracé dans un petit tampon puis envoyé
     int x0 = x > s_clip.x ? x : s_clip.x, y0 = y > s_clip.y ? y : s_clip.y;
@@ -288,7 +341,7 @@ static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_
     int y1 = y + h < s_clip.y + s_clip.h ? y + h : s_clip.y + s_clip.h;
     if (x1 <= x0 || y1 <= y0) return;
     ui_band(s_tmp, x0, y0, x1 - x0, y1 - y0);
-    draw_glyph(cp, x, y, large, fg, bg);
+    draw_glyph(cp, x, y, large, fg, bg, c0, w);
     plat_push(x0, y0, x1 - x0, y1 - y0, s_tmp);
     ui_band(NULL, 0, 0, SCR_W, SCR_H);
     return;
@@ -299,7 +352,7 @@ static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_
   for (int j = 0; j < h; j++) {
     int yy = y + j;
     for (int i = 0; i < w; i++) {
-      int k = j * w + i;
+      int k = j * gw + c0 + i;
       int a = (k & 1) ? (g[k >> 1] & 15) : (g[k >> 1] >> 4);
       if (!a) continue;
       int xx = x + i;
@@ -310,22 +363,26 @@ static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_
 }
 
 void text(const char *s, int x, int y, bool large, color_t fg, color_t bg) {
-  int cw = large ? FONT_LW : FONT_SW;
+  int cell = large ? FONT_LW : FONT_SW, h = large ? FONT_LH : FONT_SH;
   int cx = x;
+  bool first = true;
   while (*s) {
-    uint32_t cp, nx = 0;
-    s += utf8(s, &cp);
-    if (cp >= 0x300 && cp <= 0x36F) continue;  // marque isolée
-    if (*s) {
-      int k = utf8(s, &nx);
-      if (nx >= 0x300 && nx <= 0x36F) {
-        uint32_t c2 = compose(cp, nx);
-        if (c2) cp = c2;
-        s += k;
+    uint32_t cp = next_cp(&s);
+    if (!cp) continue;
+    int l = 0, w = cell;
+    if (!s_mono) {
+      metrics(cp, large, &l, &w);
+      if (!first) {  // 1 point entre deux lettres
+        fill(cx, y, 1, h, bg);
+        cx++;
       }
     }
-    if (cx + cw > s_clip.x && cx < s_clip.x + s_clip.w) draw_glyph(cp, cx, y, large, fg, bg);
-    cx += cw;
+    first = false;
+    if (w > 0 && cx + w > s_clip.x && cx < s_clip.x + s_clip.w) {
+      if (cp == ' ' || cp == 0xA0) fill(cx, y, w, h, bg);
+      else draw_glyph(cp, cx, y, large, fg, bg, l, w);
+    }
+    cx += w;
   }
 }
 
@@ -340,42 +397,28 @@ void status_bar(const char *title) {
   ui_noclip();
   fill(0, 0, SCR_W, SB_H, C_ACC);
   static const char *const ANG[3] = {"rad", "deg", "gra"};
-  text(ANG[(unsigned)g_settings.angle < 3 ? g_settings.angle : 0], 5, 2, false, C_INK, C_ACC);
+  text(ANG[(unsigned)g_settings.angle < 3 ? g_settings.angle : 0], 5, 2, false, C_WHITE, C_ACC);
   if (g_shift || g_alpha) {
     const char *m = g_alpha ? (g_shift ? "A" : "a") : "shift";
     int w = text_w(m, false) + 4;
     fill_round(32, 3, w, 12, 3, C_ACC_S);
     text(m, 34, 2, false, C_WHITE, C_ACC_S);
   }
-  // Titre en petites capitales espacées
-  char sp[96];
-  int n = 0;
-  for (const char *p = title; *p && n < 90;) {
-    uint32_t cp;
-    int k = utf8(p, &cp);
-    memcpy(sp + n, p, k);
-    n += k;
-    p += k;
-    uint32_t nx = 0;
-    if (*p) utf8(p, &nx);
-    if (*p && !(nx >= 0x300 && nx <= 0x36F)) sp[n++] = ' ';
-  }
-  sp[n] = 0;
-  text_center(sp, SCR_W / 2, 2, false, C_INK, C_ACC);
+  text_center(title, SCR_W / 2, 2, false, C_WHITE, C_ACC);
   // Batterie : contour, niveau (0 à 5) et éclair pendant la charge
   int level;
   bool charging;
   plat_battery(&level, &charging);
   int bx = SCR_W - 26, by = 4;
-  fill(bx, by, 18, 10, C_INK);
+  fill(bx, by, 18, 10, C_WHITE);
   fill(bx + 1, by + 1, 16, 8, C_ACC);
-  fill(bx + 18, by + 3, 2, 4, C_INK);
+  fill(bx + 18, by + 3, 2, 4, C_WHITE);
   int lw = level * 14 / 5;
-  if (lw > 0) fill(bx + 2, by + 2, lw, 6, level <= 1 && !charging ? C_CORAL : C_INK);
+  if (lw > 0) fill(bx + 2, by + 2, lw, 6, level <= 1 && !charging ? C_CORAL : C_WHITE);
   if (charging) {
-    fill(bx + 7, by + 2, 2, 3, C_WHITE);
-    fill(bx + 8, by + 4, 2, 2, C_WHITE);
-    fill(bx + 9, by + 5, 2, 3, C_WHITE);
+    fill(bx + 7, by + 2, 2, 3, C_ACC);
+    fill(bx + 8, by + 4, 2, 2, C_ACC);
+    fill(bx + 9, by + 5, 2, 3, C_ACC);
   }
 }
 

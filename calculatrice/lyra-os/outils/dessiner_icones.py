@@ -22,17 +22,22 @@ K = 8           # suréchantillonnage
 S = T * K       # taille de travail
 RAYON = 11 * K  # coins de l'icône
 
-# Palette Lyra
-JAUNE = (245, 184, 11)
-JAUNE_C = (255, 214, 102)
-ARDOISE = (43, 58, 76)
-ARDOISE_2 = (63, 83, 107)
-BLEU = (88, 122, 160)
-BLEU_C = (150, 178, 208)
-CLAIR = (231, 236, 242)
-CLAIR_2 = (207, 216, 226)
+# Couleurs : palette de l'interface (gris neutres et jaune des barres d'état)
+JAUNE = (255, 183, 52)
+JAUNE_C = (255, 214, 140)
+JAUNE_F = (222, 146, 18)
+ARDOISE = (51, 51, 51)
+ARDOISE_2 = (167, 167, 167)
+BLEU = (80, 117, 242)
+BLEU_C = (96, 193, 236)
+ROUGE = (255, 0, 12)
+ORANGE = (254, 135, 31)
+VERT = (80, 193, 2)
+MAGENTA = (255, 5, 136)
+CLAIR = (236, 236, 236)
+CLAIR_2 = (217, 217, 217)
 BLANC = (255, 255, 255)
-ENCRE = (34, 44, 56)
+ENCRE = (51, 51, 51)
 
 
 def u(v):
@@ -113,7 +118,7 @@ def grapheur():
 
 def python():
     im, d = fond(CLAIR)
-    bleu, jaune = (55, 118, 171), (255, 212, 59)
+    bleu, jaune = (55, 118, 171), (255, 212, 59)  # bleu #3776AB, jaune #FFD43B
     # logo Python dans une grille de 110 unités, centré
     o, k = 8, 40 / 110
 
@@ -137,12 +142,14 @@ def python():
 
 
 def statistiques():
-    im, d = fond(ARDOISE)
-    for x0, h in ((9, 15), (21.5, 27), (34, 19)):
-        rect(d, x0, 44 - h, x0 + 12.5, 44, BLANC)
-        # reflet clair en biais
-        d.polygon([(u(x0 + 12.5), u(44 - h * 0.55)), (u(x0 + 12.5), u(44)), (u(x0 + 5), u(44))],
-                  fill=(206, 218, 232))
+    im, d = fond(CLAIR_2)
+    # trois barres de couleurs différentes, chacune avec un triangle plus sombre
+    for (x0, h), c, f in zip(((8, 16), (21.5, 30), (35, 21)),
+                             (BLEU, ORANGE, VERT),
+                             ((40, 74, 190), (205, 98, 10), (52, 140, 0))):
+        rect(d, x0, 46 - h, x0 + 13, 46, c)
+        d.polygon([(u(x0 + 13), u(46 - h)), (u(x0 + 13), u(46)), (u(x0), u(46))], fill=f)
+    rect(d, 6, 46, 50, 47.6, ARDOISE)
     return fin(im)
 
 
@@ -156,7 +163,7 @@ def probabilites():
     gauche = [(8, base)] + [(x / 2, base - haut * cloche(x / 2, 27, 7)) for x in range(16, 55)] + [(27, base)]
     droite = [(27, base)] + [(x / 2, base - haut * cloche(x / 2, 27, 7)) for x in range(54, 97)] + [(48, base)]
     d.polygon([(u(x), u(y)) for x, y in gauche], fill=JAUNE)
-    d.polygon([(u(x), u(y)) for x, y in droite], fill=BLEU_C)
+    d.polygon([(u(x), u(y)) for x, y in droite], fill=BLEU)
     return fin(im)
 
 
@@ -205,14 +212,14 @@ def elements():
         couche = Image.alpha_composite(couche, e.rotate(ang, resample=Image.BICUBIC, center=(u(cx), u(cy))))
     im = Image.alpha_composite(im, couche)
     d = ImageDraw.Draw(im)
-    disque(d, cx, cy, 4.2, JAUNE)
-    for ang in (0, 60, 120):
+    disque(d, cx, cy, 4.2, ROUGE)
+    for ang, col in ((0, BLEU_C), (60, VERT), (120, JAUNE)):
         a = math.radians(ang)
         # un électron sur chaque orbite
         ex, ey = 21 * math.cos(0.9), 8 * math.sin(0.9)
         x = cx + ex * math.cos(a) + ey * math.sin(a)
         y = cy - ex * math.sin(a) + ey * math.cos(a)
-        disque(d, x, y, 2.6, JAUNE)
+        disque(d, x, y, 2.6, col)
     return fin(im)
 
 
@@ -233,22 +240,23 @@ def finance():
     def piece(cx, cy, r):
         d.ellipse((u(cx - r), u(cy - r), u(cx + r), u(cy + r)), fill=JAUNE)
         d.ellipse((u(cx - r * 0.72), u(cy - r * 0.72), u(cx + r * 0.72), u(cy + r * 0.72)),
-                  outline=(214, 150, 0), width=u(1.2))
+                  outline=JAUNE_F, width=u(1.2))
     # pile de pièces vues de profil
     for i in range(6):
         y = 40 - i * 4.6
         d.rounded_rectangle((u(25), u(y - 3.2), u(47), u(y + 3.2)), u(3.2), fill=JAUNE)
-        rect(d, 26.5, y + 0.6, 45.5, y + 1.6, (214, 150, 0))
+        rect(d, 26.5, y + 0.6, 45.5, y + 1.6, JAUNE_F)
     d.ellipse((u(25), u(13 - 3.6), u(47), u(13 + 3.6)), fill=JAUNE_C)
     piece(18.5, 37.5, 10)
     return fin(im)
 
 
 def parametres():
-    im, d = fond(ARDOISE_2)
+    im, d = fond(CLAIR)
     for y, x in ((15, 19), (28, 37), (41, 25)):
-        rect(d, 9, y - 1, 47, y + 1, BLEU_C)
-        disque(d, x, y, 4.6, BLANC)
+        rect(d, 9, y - 1.2, 47, y + 1.2, ARDOISE_2)
+        rect(d, 9, y - 1.2, x, y + 1.2, ARDOISE)
+        disque(d, x, y, 5, JAUNE)
     return fin(im)
 
 
@@ -268,10 +276,9 @@ def main():
         im.save(os.path.join(SORTIE, nom + '.png'))
         images.append(im)
     if '--apercu' in sys.argv:
-        planche = Image.new('RGBA', (len(images) * (T + 8) + 8, T + 16), (243, 245, 248, 255))
+        planche = Image.new('RGBA', (len(images) * (T + 8) + 8, T + 16), (255, 255, 255, 255))
         for i, im in enumerate(images):
             planche.alpha_composite(im, (8 + i * (T + 8), 8))
-        planche = planche.resize((planche.width * 3, planche.height * 3), Image.NEAREST)
         planche.save(sys.argv[sys.argv.index('--apercu') + 1])
 
 

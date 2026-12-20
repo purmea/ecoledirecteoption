@@ -17,15 +17,17 @@ typedef uint16_t color_t;
 #define RGB(r, g, b) ((color_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 
 // Palette Lyra (accent jaune)
-#define C_ACC RGB(0xf5, 0xb8, 0x0b)
+#define C_ACC RGB(0xff, 0xb7, 0x34)
 #define C_ACC_S RGB(0xb7, 0x8a, 0x00)
 #define C_ACC_D RGB(0x7a, 0x5a, 0x00)
-#define C_ACC_L RGB(0xfd, 0xee, 0xb8)
+#define C_ACC_L RGB(0xff, 0xeb, 0xc7)
 #define C_ACC_LL RGB(0xff, 0xf8, 0xe2)
-#define C_INK RGB(0x1b, 0x23, 0x2c)
-#define C_MUTED RGB(0x6a, 0x76, 0x84)
-#define C_LINE RGB(0xdd, 0xe3, 0xe9)
-#define C_BG2 RGB(0xf3, 0xf5, 0xf8)
+#define C_INK RGB(0x00, 0x00, 0x00)
+#define C_MUTED RGB(0x8c, 0x8c, 0x8c)
+#define C_LINE RGB(0xd9, 0xd9, 0xd9)
+#define C_BG2 RGB(0xf7, 0xf9, 0xfa)
+#define C_SEL RGB(0xd4, 0xd7, 0xe0)
+#define C_DARKG RGB(0x33, 0x33, 0x33)
 #define C_WHITE RGB(0xff, 0xff, 0xff)
 #define C_CORAL RGB(0xe8, 0x60, 0x4c)
 #define C_INDIGO RGB(0x4c, 0x55, 0xc9)
@@ -65,6 +67,8 @@ void blit(int x, int y, int w, int h, const uint16_t *px, const uint8_t *alpha);
 
 // Barre d'état : unité d'angle et modificateurs à gauche, titre au centre, batterie à droite
 void status_bar(const char *title);
+// Chasse fixe (true) pour l'editeur, les expressions et Python ; renvoie l'etat precedent
+bool text_mono(bool on);
 extern int g_shift, g_alpha;   // indicateurs de modificateurs (pour l'affichage)
 
 // Événements : renvoie l'événement suivant (EV_NONE à l'expiration du délai)
