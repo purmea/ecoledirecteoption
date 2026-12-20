@@ -7,6 +7,8 @@ $(call create_module,lyra,1,$(addprefix src/, \
   editor.c \
   num.c \
   expr.c \
+  unites.c \
+  valeur.c \
   complexe.c \
   layout.c \
   calculs.c \

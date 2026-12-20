@@ -2,6 +2,8 @@
 #include <ion.h>
 #include <ion/backlight.h>
 #include <ion/battery.h>
+#include <ion/circuit_breaker.h>
+#include <ion/led.h>
 #include <ion/display.h>
 #include <ion/events.h>
 #include <ion/keyboard.h>
@@ -26,7 +28,8 @@ uint32_t sleepAfterMs() {
   return k_ms[(unsigned)g_settings.sleep < 4 ? g_settings.sleep : 3];
 }
 uint32_t dimAfterMs() { return sleepAfterMs() * 3 / 4; }
-constexpr uint8_t k_brightness[6] = {0, 40, 80, 130, 180, 240};
+// Luminosité de 1 à 10 (curseur des Paramètres)
+uint8_t brightnessValue(int level) { return static_cast<uint8_t>(level * 24); }
 
 uint32_t s_lastActivity = 0;
 bool s_dimmed = false;
@@ -34,8 +37,8 @@ bool s_dimmed = false;
 void applyBrightness() {
   int b = g_settings.brightness;
   if (b < 1) b = 1;
-  if (b > 5) b = 5;
-  Ion::Backlight::setBrightness(k_brightness[b]);
+  if (b > 10) b = 10;
+  Ion::Backlight::setBrightness(brightnessValue(b));
 }
 
 void wakeUp() {
@@ -112,7 +115,7 @@ extern "C" int plat_event(int32_t *timeout_ms) {
     }
     // Inactivité : luminosité réduite puis mise en veille
     if (!s_dimmed && now - s_lastActivity > dimAfterMs()) {
-      Ion::Backlight::setBrightness(k_brightness[1] / 2);
+      Ion::Backlight::setBrightness(brightnessValue(1) / 2);
       s_dimmed = true;
     }
     if (now - s_lastActivity > sleepAfterMs() && !Ion::USB::isPlugged()) {
@@ -191,6 +194,12 @@ Ion::Storage::FileSystem *fs() { return Ion::Storage::FileSystem::sharedFileSyst
 Ion::Storage::Record find(const char *name, const char *ext) {
   return fs()->recordBaseNamedWithExtension(name, ext);
 }
+/* Pendant une écriture du stockage, la touche Maison attend la fin de
+ * l'écriture (pas de fichier à moitié écrit). */
+struct StorageLock {
+  StorageLock() { Ion::CircuitBreaker::lock(); }
+  ~StorageLock() { Ion::CircuitBreaker::unlock(); }
+};
 }  // namespace
 
 extern "C" int plat_load(const char *name, const char *ext, void *buf, int max) {
@@ -204,6 +213,7 @@ extern "C" int plat_load(const char *name, const char *ext, void *buf, int max) 
 }
 
 extern "C" bool plat_save(const char *name, const char *ext, const void *buf, int size) {
+  StorageLock lock;
   Ion::Storage::Record r = find(name, ext);
   if (!r.isNull()) {
     return r.setValue({buf, static_cast<size_t>(size)}) == Ion::Storage::Record::ErrorStatus::None;
@@ -229,6 +239,7 @@ extern "C" bool plat_name_at(const char *ext, int i, char *base, int max) {
 }
 
 extern "C" bool plat_remove(const char *name, const char *ext) {
+  StorageLock lock;
   Ion::Storage::Record r = find(name, ext);
   if (r.isNull()) return false;
   r.destroy();
@@ -236,6 +247,7 @@ extern "C" bool plat_remove(const char *name, const char *ext) {
 }
 
 extern "C" bool plat_rename(const char *old_name, const char *ext, const char *new_name) {
+  StorageLock lock;
   Ion::Storage::Record r = find(old_name, ext);
   if (r.isNull() || !find(new_name, ext).isNull()) return false;
   return Ion::Storage::Record::SetBaseNameWithExtension(&r, new_name, ext) ==
@@ -248,8 +260,25 @@ extern "C" bool plat_key_down(int key) {
   return Ion::Keyboard::scan().keyDown(static_cast<Ion::Keyboard::Key>(key));
 }
 
+extern "C" void plat_led(int color) {
+  /* Couleurs de la LED (Paramètres). Aucune n'est celle d'un mode examen
+   * (rouge, vert, jaune-vert) ni de la charge (orange). */
+  static const uint32_t k_colors[5] = {0x000000, 0x0050FF, 0x9020FF, 0xFFFFFF, 0x00D0D0};
+  Ion::LED::setColor(KDColor::RGB24(k_colors[(unsigned)color < 5 ? color : 0]));
+}
+
 void ion_main(int argc, const char *const argv[]) {
   s_lastActivity = Ion::Timing::millis();
   applyBrightness();
+  /* Touche Maison : sur la calculatrice, le noyau du système interrompt le
+   * programme et reprend ici, au point déclaré (sans ce point, il redémarre sur
+   * le système officiel). Lyra revient alors à son écran d'accueil. */
+  using namespace Ion::CircuitBreaker;
+  Status st = setCheckpoint(CheckpointType::Home);
+  if (st == Status::Interrupted) {
+    s_dimmed = false;
+    s_lastActivity = Ion::Timing::millis();
+    applyBrightness();
+  }
   lyra_main();
 }

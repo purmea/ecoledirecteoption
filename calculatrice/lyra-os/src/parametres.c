@@ -7,13 +7,13 @@
 #define LYRA_VERSION "1.1"
 
 enum {
-  R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_SLEEP, R_ACCESS, R_PYFONT,
+  R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_LED, R_SLEEP, R_ACCESS, R_PYFONT,
   R_LANG, R_COUNTRY, R_ABOUT, R_RESET, NROWS
 };
 
 static const char *const LABELS[NROWS] = {
     "Unit" E_AIGU " d'angle", "Format r" E_AIGU "sultat", "Format " E_AIGU "criture",
-    "Forme complexe", "Luminosit" E_AIGU, "Mise en veille", "Accessibilit" E_AIGU,
+    "Forme complexe", "Luminosit" E_AIGU, "LED", "Mise en veille", "Accessibilit" E_AIGU,
     "Police Python", "Langue", "Pays", A_GRAVE_MAJ " propos", "Restaurer la calculatrice"};
 
 static const char *const ANGLES[3] = {"Radians", "Degr" E_AIGU "s", "Grades"};
@@ -21,6 +21,7 @@ static const char *const DISPLAYS[3] = {"D" E_AIGU "cimal", "Scientifique", "Ing
 static const char *const EDITIONS[2] = {"Naturelle", "En ligne"};
 static const char *const COMPLEXES[3] = {"R" E_AIGU "el", "Alg" E_AIGU "brique", "Exponentielle"};
 static const char *const SLEEPS[4] = {"30 secondes", "1 minute", "2 minutes", "5 minutes"};
+static const char *const LEDS[5] = {"\xc3\x89teinte", "Bleue", "Violette", "Blanche", "Cyan"};
 static const char *const PYFONTS[2] = {"Grande", "Petite"};
 static const char *const COUNTRIES[] = {
     "France", "Belgique", "Suisse", "Luxembourg", "Canada", "Maroc", "Alg" E_AIGU "rie",
@@ -39,7 +40,7 @@ static const char *value(int r, char *b) {
     case R_DISPLAY: return DISPLAYS[clampi(g_settings.display, 0, 2)];
     case R_EDITION: return EDITIONS[g_settings.linear ? 1 : 0];
     case R_COMPLEX: return COMPLEXES[clampi(g_settings.complex, 0, 2)];
-    case R_BRIGHT: snprintf(b, 16, "%d / 5", g_settings.brightness); return b;
+    case R_LED: return LEDS[clampi(g_settings.led, 0, 4)];
     case R_SLEEP: return SLEEPS[clampi(g_settings.sleep, 0, 3)];
     case R_ACCESS: return g_settings.dark ? "Mode sombre" : "";
     case R_PYFONT: return PYFONTS[g_settings.py_small ? 1 : 0];
@@ -62,6 +63,15 @@ static void draw(int sel, int top) {
     fill(7, y, SCR_W - 14, ROW_H - 1, bg);
     if (s) fill(7, y, 3, ROW_H - 1, C_ACC);
     text(LABELS[i], 16, y + 6, false, C_INK, bg);
+    if (i == R_BRIGHT) {
+      // curseur : flèches gauche et droite
+      int bx = SCR_W - 132, bw = 110, by = y + ROW_H / 2 - 2;
+      int k = clampi(g_settings.brightness, 1, 10) * bw / 10;
+      fill(bx, by, bw, 4, C_LINE);
+      fill(bx, by, k, 4, C_ACC);
+      fill_round(bx + k - 6, by - 5, 12, 14, 6, s ? C_ACC_D : C_MUTED);
+      continue;
+    }
     text_right(value(i, b), SCR_W - 28, y + 6, false, s ? C_ACC_D : C_MUTED, bg);
     text(">", SCR_W - 20, y + 6, false, C_CORAL, bg);
   }
@@ -112,6 +122,7 @@ static void reset_all(void) {
   settings_t d = SETTINGS_DEFAULT;
   g_settings = d;
   plat_set_brightness(g_settings.brightness);
+  plat_led(g_settings.led);
 }
 
 static void digits_menu(void) {
@@ -147,12 +158,13 @@ static void choose(int r) {
       if (c >= 0) g_settings.complex = c;
       break;
     }
-    case R_BRIGHT: {
-      static const char *const items[5] = {"1 (faible)", "2", "3", "4", "5 (forte)"};
-      c = menu(LABELS[r], items, 5, g_settings.brightness - 1);
-      if (c >= 0) plat_set_brightness(c + 1);
+    case R_LED:
+      c = menu(LABELS[r], LEDS, 5, clampi(g_settings.led, 0, 4));
+      if (c >= 0) {
+        g_settings.led = c;
+        plat_led(c);
+      }
       break;
-    }
     case R_SLEEP:
       c = menu(LABELS[r], SLEEPS, 4, clampi(g_settings.sleep, 0, 3));
       if (c >= 0) g_settings.sleep = c;
@@ -192,7 +204,10 @@ void app_parametres(void) {
     if (e == K_UP) sel = sel > 0 ? sel - 1 : NROWS - 1;
     else if (e == K_DOWN) sel = sel < NROWS - 1 ? sel + 1 : 0;
     else if (e == K_BACK) return;
-    else if (e == K_OK || e == K_EXE || e == K_RIGHT) {
+    else if (sel == R_BRIGHT && (e == K_LEFT || e == K_RIGHT)) {
+      plat_set_brightness(clampi(g_settings.brightness + (e == K_RIGHT ? 1 : -1), 1, 10));
+      plat_save("reglages", "lyr", &g_settings, sizeof g_settings);
+    } else if (sel != R_BRIGHT && (e == K_OK || e == K_EXE || e == K_RIGHT)) {
       choose(sel);
       plat_save("reglages", "lyr", &g_settings, sizeof g_settings);
     }

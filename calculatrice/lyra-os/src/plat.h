@@ -18,7 +18,8 @@ void plat_vblank(void);
 void plat_msleep(uint32_t ms);
 uint32_t plat_millis(void);
 void plat_battery(int *level, bool *charging);  // niveau de 0 à 5
-void plat_set_brightness(int level);            // de 1 à 5
+void plat_set_brightness(int level);            // de 1 à 10
+void plat_led(int color);                       // 0 éteinte, 1 bleu, 2 violet, 3 blanc, 4 cyan
 
 // Mémoire de stockage du système (fichiers « nom.extension », gardés pendant la veille)
 int plat_load(const char *name, const char *ext, void *buf, int max);  // taille lue ou -1

@@ -1,5 +1,6 @@
 #include "compat.h"
 #include "layout.h"
+#include "unites.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -56,13 +57,70 @@ static int prec(const node_t *n) {
   }
 }
 
+static bool unitish(const node_t *b) { return b->t == N_UNIT || (b->t == N_POW && b->a->t == N_UNIT); }
+
+// Multiplication sans × : « 2π », « 3x », « √(2)i », « 2√(3) »
 static bool implicit_ok(const node_t *a, const node_t *b) {
   while (a->t == N_NEG && a->a) a = a->a;  // « -3i » s'écrit sans ×
-  if (a->t != N_NUM) return false;
+  while (a->t == N_MUL && a->b) a = a->b;  // facteur le plus à droite
+  if (b->t == N_I)
+    return a->t == N_NUM || a->t == N_SQRT || a->t == N_PI || a->t == N_E || a->t == N_VAR || a->t == N_X;
+  if (a->t != N_NUM && a->t != N_SQRT) return false;
   switch (b->t) {
-    case N_PI: case N_E: case N_X: case N_ANS: case N_FUNC: case N_SQRT: case N_SEQ: case N_I: return true;
-    case N_POW: return b->a->t != N_NUM;
+    case N_PI: case N_E: case N_X: case N_VAR: case N_I: return true;
+    case N_ANS: case N_FUNC: case N_SEQ: return a->t == N_NUM;
+    case N_SQRT: return a->t == N_NUM;
+    case N_POW: return b->a->t != N_NUM && b->a->t != N_LIST && b->a->t != N_MAT;
     default: return false;
+  }
+}
+
+static dnode_t *big(arena_t *ar, const char *sym, dnode_t *lo, dnode_t *hi) {
+  dnode_t *d = bin(ar, D_BIG, lo, hi);
+  if (d) d->s = sym;
+  return d;
+}
+
+static dnode_t *letter(const node_t *v, arena_t *ar) {
+  char b[2] = {(char)(v->t == N_X ? (g_expr_seq ? 'n' : 'x') : 'a' + v->idx), 0};
+  return tcopy(b, ar);
+}
+
+// Somme, produit, intégrale et dérivée écrits comme en mathématiques
+static dnode_t *lay_analysis(const node_t *n, arena_t *ar) {
+  const node_t *f = n->a, *v = n->b, *lo = arg3(n), *hi = arg4(n);
+  dnode_t *r = row(ar), *body = lay_expr(f, ar);
+  if (n->f == F_DIFF) {
+    add(r, bin(ar, D_FRAC, lay_text("d", ar), lay_row2(lay_text("d", ar), letter(v, ar), ar)));
+    dnode_t *at = row(ar);
+    add(at, letter(v, ar));
+    add(at, lay_text("=", ar));
+    add(at, lay_expr(lo, ar));
+    add(r, bin(ar, D_SUB, paren(ar, body), at));
+    return r;
+  }
+  if (prec(f) <= (n->f == F_INT ? 1 : 3)) body = paren(ar, body);
+  if (n->f == F_INT) {
+    add(r, big(ar, "\xe2\x88\xab", lay_expr(lo, ar), lay_expr(hi, ar)));
+    add(r, body);
+    add(r, lay_text(" d", ar));
+    add(r, letter(v, ar));
+    return r;
+  }
+  dnode_t *low = row(ar);
+  add(low, letter(v, ar));
+  add(low, lay_text("=", ar));
+  add(low, lay_expr(lo, ar));
+  add(r, big(ar, n->f == F_SUM ? "\xce\xa3" : "\xce\xa0", low, lay_expr(hi, ar)));
+  add(r, body);
+  return r;
+}
+
+// Éléments séparés par des virgules
+static void add_items(dnode_t *r, const node_t *c, arena_t *ar) {
+  for (bool first = true; c; c = c->next, first = false) {
+    if (!first) add(r, lay_text(",", ar));
+    add(r, lay_expr(c, ar));
   }
 }
 
@@ -76,6 +134,34 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
     case N_X: return lay_text(g_expr_seq ? "n" : "x", ar);
     case N_ANS: return lay_text("ans", ar);
     case N_I: return lay_text("i", ar);
+    case N_VAR: return letter(n, ar);
+    case N_UNIT: return lay_text(UNITS[n->idx].name, ar);
+    case N_LIST:
+      r = row(ar);
+      add(r, lay_text("{", ar));
+      add_items(r, n->a, ar);
+      add(r, lay_text("}", ar));
+      return r;
+    case N_MAT: {
+      dnode_t *m = dn(ar, D_MAT), *last = NULL;
+      if (!m) return NULL;
+      m->rows = n->argc;
+      m->cols = n->idx;
+      for (const node_t *rw = n->a; rw; rw = rw->next)
+        for (const node_t *c = rw->a; c; c = c->next) {
+          dnode_t *d = lay_expr(c, ar);
+          if (!d) return NULL;
+          if (last) last->next = d; else m->a = d;
+          last = d;
+        }
+      return m;
+    }
+    case N_CONV:
+      r = row(ar);
+      add(r, lay_expr(n->a, ar));
+      add(r, lay_text("\xe2\x86\x92", ar));
+      add(r, lay_expr(n->b, ar));
+      return r;
     case N_NEG:
       a = lay_expr(n->a, ar);
       if (prec(n->a) <= 2) a = paren(ar, a);
@@ -96,7 +182,8 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
       if (prec(n->b) <= 2) b = paren(ar, b);
       r = row(ar);
       add(r, a);
-      if (!implicit_ok(n->a, n->b)) add(r, lay_text("\xc3\x97", ar));
+      if (unitish(n->b)) add(r, lay_text(" ", ar));
+      else if (!implicit_ok(n->a, n->b)) add(r, lay_text("\xc3\x97", ar));
       add(r, b);
       return r;
     case N_DIV:
@@ -112,16 +199,12 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
     case N_SQRT:
       return bin(ar, D_SQRT, lay_expr(n->a, ar), NULL);
     case N_FUNC:
+      if (n->f == F_DIFF || n->f == F_INT || ((n->f == F_SUM || n->f == F_PROD) && n->argc == 4))
+        return lay_analysis(n, ar);
       r = row(ar);
       add(r, lay_text(FUNC_NAMES[n->f], ar));
-      a = lay_expr(n->a, ar);
-      if (n->argc == 2) {
-        dnode_t *args = row(ar);
-        add(args, a);
-        add(args, lay_text(",", ar));
-        add(args, lay_expr(n->b, ar));
-        a = args;
-      }
+      a = row(ar);
+      add_items(a, n->a, ar);
       add(r, paren(ar, a));
       return r;
     case N_SEQ: {
@@ -233,6 +316,46 @@ void lay_measure(dnode_t *d, bool small) {
       d->h = d->a->h + 3;
       d->mid = d->a->mid + 3;
       break;
+    case D_BIG:
+      lay_measure(d->a, true);
+      lay_measure(d->b, true);
+      d->w = cw + 2;
+      if (d->a->w + 2 > d->w) d->w = d->a->w + 2;
+      if (d->b->w + 2 > d->w) d->w = d->b->w + 2;
+      d->h = d->b->h + ch + d->a->h;
+      d->mid = d->b->h + ch / 2;
+      break;
+    case D_SUB:
+      lay_measure(d->a, small);
+      lay_measure(d->b, true);
+      d->w = d->a->w + d->b->w + 1;
+      d->h = d->a->h + d->b->h / 2;
+      d->mid = d->a->mid;
+      break;
+    case D_MAT: {
+      int gap = small ? 6 : 10, w = 12 + gap * (d->cols - 1), h = 4 + 3 * (d->rows - 1);
+      dnode_t *c = d->a;
+      for (int i = 0; i < d->rows; i++) {
+        int above = 0, below = 0;
+        for (int j = 0; j < d->cols && c; j++, c = c->next) {
+          lay_measure(c, small);
+          if (c->mid > above) above = c->mid;
+          if (c->h - c->mid > below) below = c->h - c->mid;
+        }
+        h += above + below;
+      }
+      for (int j = 0; j < d->cols; j++) {
+        int cw2 = 0;
+        c = d->a;
+        for (int k = 0; c; k++, c = c->next)
+          if (k % d->cols == j && c->w > cw2) cw2 = c->w;
+        w += cw2;
+      }
+      d->w = w;
+      d->h = h;
+      d->mid = h / 2;
+      break;
+    }
     case D_PAREN:
       lay_measure(d->a, small);
       if (d->a->h <= ch) {
@@ -279,6 +402,45 @@ void lay_draw(const dnode_t *d, int x, int y, bool small, color_t fg, color_t bg
       line(x + 4, y + h - 1, x + 7, y, fg);
       fill(x + 7, y, d->w - 8, 1, fg);
       lay_draw(d->a, x + 8, y + 3, small, fg, bg);
+      break;
+    }
+    case D_BIG:
+      lay_draw(d->b, x + (d->w - d->b->w) / 2, y, true, fg, bg);
+      text(d->s, x + (d->w - cw) / 2, y + d->b->h, !small, fg, bg);
+      lay_draw(d->a, x + (d->w - d->a->w) / 2, y + d->b->h + ch, true, fg, bg);
+      break;
+    case D_SUB:
+      lay_draw(d->a, x, y, small, fg, bg);
+      lay_draw(d->b, x + d->a->w + 1, y + d->a->h - d->b->h / 2, true, fg, bg);
+      break;
+    case D_MAT: {
+      int gap = small ? 6 : 10, h = d->h;
+      // crochets
+      fill(x + 1, y, 1, h, fg);
+      fill(x + 1, y, 4, 1, fg);
+      fill(x + 1, y + h - 1, 4, 1, fg);
+      fill(x + d->w - 2, y, 1, h, fg);
+      fill(x + d->w - 5, y, 4, 1, fg);
+      fill(x + d->w - 5, y + h - 1, 4, 1, fg);
+      int cx0 = x + 6, cy = y + 2;
+      const dnode_t *c = d->a;
+      for (int i = 0; i < d->rows; i++) {
+        int above = 0, below = 0;
+        const dnode_t *p = c;
+        for (int j = 0; j < d->cols && p; j++, p = p->next) {
+          if (p->mid > above) above = p->mid;
+          if (p->h - p->mid > below) below = p->h - p->mid;
+        }
+        int cxx = cx0;
+        for (int j = 0; j < d->cols && c; j++, c = c->next) {
+          int cw2 = 0, k = 0;
+          for (const dnode_t *q = d->a; q; q = q->next, k++)
+            if (k % d->cols == j && q->w > cw2) cw2 = q->w;
+          lay_draw(c, cxx + (cw2 - c->w) / 2, cy + above - c->mid, small, fg, bg);
+          cxx += cw2 + gap;
+        }
+        cy += above + below + 3;
+      }
       break;
     }
     case D_PAREN:

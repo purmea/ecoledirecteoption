@@ -14,7 +14,7 @@ appuie sur le bouton RESET.
 
 | Application   | Ce qu'elle fait |
 |---------------|-----------------|
-| Calculs       | résultats exacts (fractions, racines, multiples de π) et valeur décimale, affichage en 2D ou en ligne, nombres complexes (`i`, `re`, `im`, `arg`, `conj`, forme algébrique ou exponentielle), historique, boîte à outils, `ans` |
+| Calculs       | résultats exacts (fractions, racines, multiples de π) et valeur décimale, affichage en 2D ou en ligne, nombres complexes exacts (`arg(1+i)` = π/4, forme algébrique ou exponentielle), matrices (`[[1,2][3,4]]`, `det`, `inverse`, `transpose`, `trace`, `ref`, `rref`, `identity`), listes (`{1,2,3}`, `mean`, `med`, `min`, `max`, `sort`, `var`, `stddev`, `sequence`), unités (`3_km`, `2_h→_min`, `5_N×2_m` = 10 J), dérivées, intégrales, sommes et produits (Σ, Π, ∫), binaire et hexadécimal (`0b101`, `0x1F`), variables (`3→a`), « plus de résultats » (flèche droite), historique, boîte à outils par catégories, `ans` |
 | Grapheur      | 4 fonctions ; onglets Expressions / Graphique / Tableau ; curseur, zoom, zoom automatique, repère orthonormé, fenêtre, aller à x, zéros, extremums ; tableau de valeurs |
 | Python        | MicroPython 1.29 ; liste des scripts (créer, renommer, supprimer, importation automatique), éditeur avec couleurs et retrait automatique, boîte à outils par thèmes, console avec historique ; modules `math`, `cmath`, `random`, `kandinsky` (dessin), `turtle`, `matplotlib.pyplot`, `ion` (clavier), `time` ; la touche retour interrompt un programme |
 | Statistiques  | 3 séries (valeurs, effectifs) ; histogramme, boîte à moustaches, tableau des statistiques (moyenne, écart type, quartiles, médiane…) |
@@ -25,7 +25,7 @@ appuie sur le bouton RESET.
 | Régressions   | 3 séries ; nuage de points ; modèles affine, proportionnel, polynômes de degré 2 à 4, logarithmique, exponentiel, puissance, logistique, trigonométrique ; coefficients et r² |
 | Éléments      | tableau périodique des 118 éléments (familles en couleur), fiche de chaque élément, recherche par nom, symbole ou numéro |
 | Finance       | intérêts simples et composés (N, I%, PV, Pmt, FV, P/Y, C/Y) : calcule l'inconnue choisie |
-| Paramètres    | unité d'angle (radians, degrés, grades), format du résultat (décimal, scientifique, ingénieur, chiffres significatifs), format d'écriture (naturelle, en ligne), forme complexe (réel, algébrique, exponentielle), luminosité, mise en veille, accessibilité (mode sombre), police Python, langue, pays, à propos (version du système officiel, numéro de série), restaurer la calculatrice. Pas de mode examen. |
+| Paramètres    | unité d'angle (radians, degrés, grades), format du résultat (décimal, scientifique, ingénieur, chiffres significatifs), format d'écriture (naturelle, en ligne), forme complexe (réel, algébrique, exponentielle), luminosité (curseur), LED (éteinte, bleue, violette, blanche, cyan ; jamais rouge, verte ni jaune-vert, couleurs du mode examen), mise en veille, accessibilité (mode sombre), police Python, langue, pays, à propos (version du système officiel, numéro de série), restaurer la calculatrice. Pas de mode examen. La touche maison revient au menu de Lyra. |
 
 Le reste du système : écran d'accueil à 3 colonnes qui défile, barre d'état avec batterie
 (et charge), touche Maison pour revenir à l'accueil, touche On/Off pour éteindre, baisse de

@@ -21,6 +21,11 @@ typedef enum {
   ERR_NONREAL,   // résultat non réel
   ERR_DOMAIN,    // argument hors du domaine de la fonction
   ERR_X,         // la variable x n'a pas de valeur ici
+  ERR_VAR,       // variable sans valeur
+  ERR_DIM,       // dimensions incompatibles (matrices, listes)
+  ERR_UNIT,      // unités incompatibles
+  ERR_MEM,       // mémoire insuffisante
+  ERR_BIG,       // résultat trop grand pour être affiché
 } err_t;
 
 typedef struct {

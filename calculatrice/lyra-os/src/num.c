@@ -399,6 +399,11 @@ const char *err_text(err_t e) {
     case ERR_NONREAL: return "Non r" E_AIGU "el";
     case ERR_DOMAIN: return "Hors du domaine";
     case ERR_X: return "x n'a pas de valeur ici";
+    case ERR_VAR: return "Variable non d" E_AIGU "finie";
+    case ERR_DIM: return "Dimensions incompatibles";
+    case ERR_UNIT: return "Unit" E_AIGU "s incompatibles";
+    case ERR_MEM: return "M" E_AIGU "moire insuffisante";
+    case ERR_BIG: return "R" E_AIGU "sultat trop grand";
     default: return "Erreur";
   }
 }

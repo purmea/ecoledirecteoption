@@ -5,7 +5,12 @@
 #include "expr.h"
 #include "ui.h"
 
-typedef enum { D_TEXT, D_ROW, D_FRAC, D_POW, D_SQRT, D_PAREN } dtype_t;
+typedef enum {
+  D_TEXT, D_ROW, D_FRAC, D_POW, D_SQRT, D_PAREN,
+  D_MAT,  // matrice : cellules chaînées par `next` à partir de a (rows × cols)
+  D_BIG,  // grand symbole (Σ, Π, ∫) avec ses bornes : a en bas, b en haut
+  D_SUB,  // a suivi de b en indice (« |x=2 » d'une dérivée)
+} dtype_t;
 
 typedef struct dnode {
   dtype_t t;
@@ -13,6 +18,7 @@ typedef struct dnode {
   struct dnode *a, *b;       // enfants (D_ROW : liste chaînée par `next`)
   struct dnode *next;
   int w, h, mid;             // mesures (mid = axe horizontal depuis le haut)
+  int rows, cols;            // D_MAT
 } dnode_t;
 
 dnode_t *lay_expr(const node_t *n, arena_t *ar);

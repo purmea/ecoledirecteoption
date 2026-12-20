@@ -187,3 +187,13 @@ bool eval_cx(const node_t *n, cx_t ans, int deg, cx_t *out) {
   if (fabs(out->im) < 1e-13 * m) out->im = 0;
   return true;
 }
+
+bool cx_call(const node_t *n, cx_t a, cx_t b, int deg, cx_t *r) {
+  if (!fn(n, a, b, deg, r)) return false;
+  return isfinite(r->re) && isfinite(r->im);
+}
+bool cx_power(cx_t a, cx_t b, cx_t *r) {
+  if (!cpow_(a, b, r)) return false;
+  return isfinite(r->re) && isfinite(r->im);
+}
+cx_t cx_sqrt(cx_t a) { return csqrt_(a); }

@@ -1,5 +1,6 @@
 #include "compat.h"
 #include "expr.h"
+#include "unites.h"
 
 #include <math.h>
 #include <string.h>
@@ -16,7 +17,11 @@
 const char *const FUNC_NAMES[F_COUNT] = {
     "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
     "ln", "log", "exp", "abs", "root", "floor", "ceil", "round",
-    "binomial", "permute", "gcd", "lcm", "arg", "re", "im", "conj"};
+    "binomial", "permute", "gcd", "lcm", "arg", "re", "im", "conj",
+    "diff", "int", "sum", "product",
+    "det", "inverse", "transpose", "trace", "dim", "identity", "ref", "rref",
+    "mean", "med", "min", "max", "sort", "stddev", "var", "sequence",
+    "rem", "quo"};
 
 void *arena_alloc(arena_t *ar, size_t n) {
   n = (n + 7) & ~(size_t)7;
@@ -29,7 +34,7 @@ void *arena_alloc(arena_t *ar, size_t n) {
 
 /* ---------- analyse lexicale ---------- */
 
-typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_SEQ, T_I, T_OP, T_ERR } ttype_t;
+typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_SEQ, T_I, T_VAR, T_UNIT, T_OP, T_ERR } ttype_t;
 
 bool g_expr_seq = false;
 double (*g_seq_eval)(int which, double index) = NULL;
@@ -39,7 +44,8 @@ typedef struct {
   int pos;
   ttype_t t;
   int start, len;  // T_NUM
-  int op;          // T_OP
+  int base;        // T_NUM : 10, 2 (0b…) ou 16 (0x…)
+  int op;          // T_OP ; T_VAR : lettre ; T_UNIT : indice de l'unité
   func_t f;        // T_FUNC
 } lexer_t;
 
@@ -50,6 +56,15 @@ typedef struct {
 } word_t;
 
 static const word_t WORDS[] = {
+    {"diff", T_FUNC, F_DIFF}, {"int", T_FUNC, F_INT}, {"sum", T_FUNC, F_SUM},
+    {"product", T_FUNC, F_PROD}, {"prod", T_FUNC, F_PROD},
+    {"det", T_FUNC, F_DET}, {"inverse", T_FUNC, F_INV}, {"transpose", T_FUNC, F_TRANS},
+    {"trace", T_FUNC, F_TRACE}, {"dim", T_FUNC, F_DIM}, {"identity", T_FUNC, F_IDENT},
+    {"rref", T_FUNC, F_RREF}, {"ref", T_FUNC, F_REF},
+    {"mean", T_FUNC, F_MEAN}, {"med", T_FUNC, F_MED}, {"min", T_FUNC, F_MIN},
+    {"max", T_FUNC, F_MAX}, {"sort", T_FUNC, F_SORT}, {"stddev", T_FUNC, F_STDDEV},
+    {"var", T_FUNC, F_VARIANCE}, {"sequence", T_FUNC, F_SEQUENCE},
+    {"rem", T_FUNC, F_REM}, {"quo", T_FUNC, F_QUO},
     {"arcsin", T_FUNC, F_ASIN}, {"arccos", T_FUNC, F_ACOS}, {"arctan", T_FUNC, F_ATAN},
     {"binomial", T_FUNC, F_BINOMIAL}, {"permute", T_FUNC, F_PERMUTE},
     {"floor", T_FUNC, F_FLOOR}, {"round", T_FUNC, F_ROUND},
@@ -67,11 +82,41 @@ static bool isdig(char c) { return c >= '0' && c <= '9'; }
 static bool isalpha_(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 static bool starts(const char *p, const char *w) { return strncmp(p, w, strlen(w)) == 0; }
 
+static int hexval(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
 static void lex(lexer_t *L) {
   const char *s = L->s;
   while (s[L->pos] == ' ') L->pos++;
   const char *p = s + L->pos;
   if (!*p) { L->t = T_END; return; }
+  L->base = 10;
+  // entiers en binaire (0b101) ou en hexadécimal (0x1F)
+  if (p[0] == '0' && (p[1] == 'b' || p[1] == 'x') && hexval(p[2]) >= 0 && (p[1] == 'x' || p[2] <= '1')) {
+    int b = p[1] == 'b' ? 2 : 16, i = 2;
+    while (hexval(p[i]) >= 0 && hexval(p[i]) < b) i++;
+    L->t = T_NUM;
+    L->base = b;
+    L->start = L->pos;
+    L->len = i;
+    L->pos += i;
+    return;
+  }
+  // unité : « _ » suivi de son nom (_km, _s, _µm, _Ω…)
+  if (*p == '_') {
+    int i = 1;
+    while (isalpha_(p[i]) || starts(p + i, "\xc2\xb5") || starts(p + i, "\xce\xa9")) i += isalpha_(p[i]) ? 1 : 2;
+    int u = unit_find(p + 1, i - 1);
+    if (u < 0) { L->t = T_ERR; return; }
+    L->t = T_UNIT;
+    L->op = u;
+    L->pos += i;
+    return;
+  }
   if (isdig(*p) || (*p == '.' && isdig(p[1])) || starts(p, "\xe1\xb4\x87")) {
     int i = 0;
     while (isdig(p[i]) || p[i] == '.') i++;
@@ -103,12 +148,19 @@ static void lex(lexer_t *L) {
       L->pos++;
       return;
     }
+    if (*p >= 'a' && *p <= 'z') {  // variable d'une lettre
+      L->t = T_VAR;
+      L->op = *p - 'a';
+      L->pos++;
+      return;
+    }
     L->t = T_ERR;
     return;
   }
   struct { const char *u; int op; ttype_t t; } SYM[] = {
       {"\xc3\x97", '*', T_OP}, {"\xc3\xb7", '/', T_OP}, {"\xe2\x88\x92", '-', T_OP},
       {"\xe2\x88\x9a", 0, T_SQRT}, {"\xcf\x80", 0, T_PI}, {"\xc2\xb2", '2', T_OP},
+      {"\xe2\x86\x92", '>', T_OP},  // →
   };
   for (size_t k = 0; k < sizeof(SYM) / sizeof(SYM[0]); k++) {
     if (starts(p, SYM[k].u)) {
@@ -118,7 +170,7 @@ static void lex(lexer_t *L) {
       return;
     }
   }
-  if (strchr("+-*/^!(),", *p)) {
+  if (strchr("+-*/^!(),[]{}", *p)) {
     L->t = T_OP;
     L->op = *p;
     L->pos++;
@@ -188,10 +240,80 @@ static node_t *unary(parser_t *P);
 
 static bool starts_primary(parser_t *P) {
   ttype_t t = P->L.t;
-  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS || t == T_SEQ || t == T_I || is_op(P, '(');
+  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS ||
+         t == T_SEQ || t == T_I || t == T_VAR || t == T_UNIT || is_op(P, '(') || is_op(P, '[') || is_op(P, '{');
 }
 
 static node_t *postfix(parser_t *P);
+
+// Entier écrit en base 2 ou 16 (« 0b101 », « 0x1F »)
+static num_t based(const char *s, int len, int base) {
+  int64_t v = 0;
+  for (int i = 2; i < len; i++) {
+    if (__builtin_mul_overflow(v, base, &v) || __builtin_add_overflow(v, hexval(s[i]), &v)) return nerr(ERR_DOMAIN);
+  }
+  return nq(v, 1);
+}
+
+// Éléments séparés par des virgules jusqu'à `close` (facultatif en fin de saisie)
+static node_t *elements(parser_t *P, int close, int *count) {
+  node_t *first = NULL, *last = NULL;
+  *count = 0;
+  if (is_op(P, close)) { lex(&P->L); return NULL; }
+  for (;;) {
+    node_t *e = expr(P);
+    if (!e) { P->bad = true; return NULL; }
+    if (last) last->next = e; else first = e;
+    last = e;
+    (*count)++;
+    if (is_op(P, ',')) { lex(&P->L); continue; }
+    if (is_op(P, close)) { lex(&P->L); break; }
+    if (P->L.t != T_END) P->bad = true;
+    break;
+  }
+  return first;
+}
+
+// Matrice « [[1,2][3,4]] » (ou une seule ligne « [1,2] »)
+static node_t *matrix(parser_t *P) {
+  node_t *m = mk(P, N_MAT, NULL, NULL);
+  if (!m) return NULL;
+  node_t *last = NULL;
+  bool rows = is_op(P, '[');
+  for (;;) {
+    if (rows) {
+      if (!is_op(P, '[')) break;
+      lex(&P->L);
+    }
+    node_t *r = mk(P, N_LIST, NULL, NULL);
+    if (!r) return NULL;
+    r->a = elements(P, ']', &r->argc);
+    if (r->argc == 0 || (m->argc > 0 && r->argc != m->idx)) { P->bad = true; return m; }
+    m->idx = r->argc;
+    if (last) last->next = r; else m->a = r;
+    last = r;
+    m->argc++;
+    if (!rows) return m;
+  }
+  if (is_op(P, ']')) lex(&P->L);
+  else if (P->L.t != T_END) P->bad = true;
+  if (m->argc == 0) P->bad = true;
+  return m;
+}
+
+// Nombre d'arguments acceptés par une fonction
+static void arity(func_t f, int *lo, int *hi) {
+  *lo = *hi = 1;
+  switch (f) {
+    case F_LOG: case F_ROUND: *hi = 2; break;
+    case F_ROOT: case F_BINOMIAL: case F_PERMUTE: case F_GCD: case F_LCM: case F_REM: case F_QUO:
+      *lo = *hi = 2; break;
+    case F_DIFF: case F_SEQUENCE: *lo = *hi = 3; break;
+    case F_INT: *lo = *hi = 4; break;
+    case F_SUM: case F_PROD: *hi = 4; break;
+    default: break;
+  }
+}
 
 static node_t *primary(parser_t *P) {
   lexer_t *L = &P->L;
@@ -200,7 +322,8 @@ static node_t *primary(parser_t *P) {
     case T_NUM:
       n = mk(P, N_NUM, NULL, NULL);
       if (n) {
-        n->v = literal(L->s + L->start, L->len);
+        n->v = L->base == 10 ? literal(L->s + L->start, L->len) : based(L->s + L->start, L->len, L->base);
+        n->idx = L->base;
         char *lit = arena_alloc(P->ar, L->len + 1);
         if (lit) {
           memcpy(lit, L->s + L->start, L->len);
@@ -214,6 +337,12 @@ static node_t *primary(parser_t *P) {
     case T_X: lex(L); return mk(P, N_X, NULL, NULL);
     case T_ANS: lex(L); return mk(P, N_ANS, NULL, NULL);
     case T_I: lex(L); return mk(P, N_I, NULL, NULL);
+    case T_VAR:
+    case T_UNIT:
+      n = mk(P, L->t == T_VAR ? N_VAR : N_UNIT, NULL, NULL);
+      if (n) n->idx = L->op;
+      lex(L);
+      return n;
     case T_SEQ: {
       int which = L->op;
       lex(L);
@@ -234,20 +363,20 @@ static node_t *primary(parser_t *P) {
       lex(L);
       if (!is_op(P, '(')) { P->bad = true; return NULL; }
       lex(L);
-      n = mk(P, N_FUNC, expr(P), NULL);
+      n = mk(P, N_FUNC, NULL, NULL);
       if (!n) return NULL;
       n->f = f;
-      n->argc = 1;
-      if (is_op(P, ',')) {
-        lex(L);
-        n->b = expr(P);
-        n->argc = 2;
-      }
-      if (is_op(P, ')')) lex(L);
-      else if (L->t != T_END) P->bad = true;
-      int need = (f == F_ROOT || f == F_BINOMIAL || f == F_PERMUTE || f == F_GCD || f == F_LCM) ? 2 : 1;
-      bool opt = f == F_LOG || f == F_ROUND;
-      if (n->argc != need && !(opt && n->argc == 2)) P->bad = true;
+      node_t *args = elements(P, ')', &n->argc);
+      n->a = args;
+      n->b = args ? args->next : NULL;
+      int lo, hi;
+      arity(f, &lo, &hi);
+      if (n->argc < lo || n->argc > hi) P->bad = true;
+      // la variable d'une somme, d'une intégrale… est une lettre
+      if ((f == F_DIFF || f == F_INT || f == F_SEQUENCE || ((f == F_SUM || f == F_PROD) && n->argc == 4)) &&
+          (!n->b || (n->b->t != N_VAR && n->b->t != N_X)))
+        P->bad = true;
+      if ((f == F_SUM || f == F_PROD) && n->argc != 1 && n->argc != 4) P->bad = true;
       return n;
     }
     case T_OP:
@@ -257,6 +386,16 @@ static node_t *primary(parser_t *P) {
         if (is_op(P, ')')) lex(L);
         else if (L->t != T_END) P->bad = true;  // parenthèse fermante facultative en fin de saisie
         return n;
+      }
+      if (L->op == '{') {
+        lex(L);
+        n = mk(P, N_LIST, NULL, NULL);
+        if (n) n->a = elements(P, '}', &n->argc);
+        return n;
+      }
+      if (L->op == '[') {
+        lex(L);
+        return matrix(P);
       }
       /* fallthrough */
     default:
@@ -272,7 +411,7 @@ static node_t *postfix(parser_t *P) {
     else if (is_op(P, '2')) {  // ²
       lex(&P->L);
       node_t *two = mk(P, N_NUM, NULL, NULL);
-      if (two) { two->v = nq(2, 1); two->lit = "2"; }
+      if (two) { two->v = nq(2, 1); two->lit = "2"; two->idx = 10; }
       n = mk(P, N_POW, n, two);
     } else break;
   }
@@ -321,22 +460,32 @@ static node_t *expr(parser_t *P) {
 
 static bool complete(const node_t *n) {
   if (!n) return false;
+  bool ok;
   switch (n->t) {
-    case N_NEG: case N_FACT: case N_SQRT: case N_SEQ: return complete(n->a);
-    case N_ADD: case N_SUB: case N_MUL: case N_DIV: case N_POW: return complete(n->a) && complete(n->b);
-    case N_FUNC: return complete(n->a) && (n->argc < 2 || complete(n->b));
-    default: return true;
+    case N_NEG: case N_FACT: case N_SQRT: case N_SEQ: ok = complete(n->a); break;
+    case N_ADD: case N_SUB: case N_MUL: case N_DIV: case N_POW: case N_CONV:
+      ok = complete(n->a) && complete(n->b); break;
+    case N_FUNC: case N_LIST: case N_MAT: ok = n->argc == 0 || complete(n->a); break;
+    default: ok = true;
   }
+  return ok && (!n->next || complete(n->next));
 }
 
 node_t *parse(const char *src, arena_t *ar) {
-  parser_t P = {{src, 0, T_END, 0, 0, 0, 0}, ar, false};
+  parser_t P = {{src, 0, T_END, 0, 0, 10, 0, 0}, ar, false};
   lex(&P.L);
   if (P.L.t == T_END) return NULL;
   node_t *n = expr(&P);
+  if (is_op(&P, '>')) {  // conversion : « 3_km → _m »
+    lex(&P.L);
+    n = mk(&P, N_CONV, n, expr(&P));
+  }
   if (P.bad || P.L.t != T_END || !complete(n)) return NULL;
   return n;
 }
+
+const node_t *arg3(const node_t *n) { return n->b ? n->b->next : NULL; }
+const node_t *arg4(const node_t *n) { const node_t *c = arg3(n); return c ? c->next : NULL; }
 
 /* ---------- calcul exact ---------- */
 
@@ -522,6 +671,14 @@ static num_t eval_func(const node_t *n, num_t a, num_t b, int deg) {
         if (g0 == 0) return nq(0, 1);
         return nmul(nq(p / g0, 1), nq(q, 1));
       }
+    case F_REM: case F_QUO:
+      if (!nint(a, &i) || !nint(b, &j)) return nerr(ERR_DOMAIN);
+      if (j == 0) return nerr(ERR_UNDEF);
+      {
+        int64_t q = i / j, r = i % j;
+        if (r < 0) { r += j < 0 ? -j : j; q += j < 0 ? 1 : -1; }  // reste positif
+        return nq(n->f == F_REM ? r : q, 1);
+      }
     case F_RE: case F_CONJ: return a;
     case F_IM: return nq(0, 1);
     case F_ARG:
@@ -531,6 +688,8 @@ static num_t eval_func(const node_t *n, num_t a, num_t b, int deg) {
       return nerr(ERR_SYNTAX);
   }
 }
+
+num_t eval_fn(const node_t *n, num_t a, num_t b, int deg) { return nfinish(eval_func(n, a, b, deg)); }
 
 num_t eval_exact(const node_t *n, num_t ans, int deg) {
   if (!n) return nerr(ERR_SYNTAX);
@@ -579,8 +738,115 @@ num_t eval_exact(const node_t *n, num_t ans, int deg) {
 
 /* ---------- calcul décimal rapide ---------- */
 
+uint32_t g_var_set = 0;
+double g_var_d[26];
+double g_ans_d = 0;
+#define VX ('x' - 'a')
+static double dmax(double a, double b) { return a > b ? a : b; }
+
+// Lie la variable v à une valeur décimale ; renvoie l'état précédent
+typedef struct { bool set; double val; } saved_var_t;
+static saved_var_t bind(int v, double val) {
+  saved_var_t s = {(g_var_set >> v) & 1, g_var_d[v]};
+  g_var_set |= 1u << v;
+  g_var_d[v] = val;
+  return s;
+}
+static void unbind(int v, saved_var_t s) {
+  if (s.set) g_var_set |= 1u << v; else g_var_set &= ~(1u << v);
+  g_var_d[v] = s.val;
+}
+static int var_of(const node_t *n) { return n->t == N_X ? VX : n->idx; }
+
+static double at(const node_t *f, int v, double t, int deg) {
+  saved_var_t s = bind(v, t);
+  double r = eval_d(f, t, g_ans_d, deg);
+  unbind(v, s);
+  return r;
+}
+
+// Gauss-Kronrod 7-15 sur [a, b]
+static double gk15(const node_t *f, int v, double a, double b, int deg, double *err) {
+  static const double xk[8] = {0.991455371120812639, 0.949107912342758525, 0.864864423359769073,
+                               0.741531185599394440, 0.586087235467691130, 0.405845151377397167,
+                               0.207784955007898468, 0.0};
+  static const double wk[8] = {0.022935322010529225, 0.063092092629978553, 0.104790010322250184,
+                               0.140653259715525919, 0.169004726639267903, 0.190350578064785410,
+                               0.204432940075298892, 0.209482141084727828};
+  static const double wg[4] = {0.129484966168869693, 0.279705391489276668, 0.381830050505118945,
+                               0.417959183673469388};
+  double c = (a + b) / 2, h = (b - a) / 2;
+  double fc = at(f, v, c, deg), rk = fc * wk[7], rg = fc * wg[3];
+  for (int j = 0; j < 7; j++) {
+    double x = h * xk[j], f1 = at(f, v, c - x, deg), f2 = at(f, v, c + x, deg);
+    rk += wk[j] * (f1 + f2);
+    if (j % 2 == 1) rg += wg[j / 2] * (f1 + f2);
+  }
+  *err = fabs((rk - rg) * h);
+  return rk * h;
+}
+
+static double adapt(const node_t *f, int v, double a, double b, int deg, double tol, int depth) {
+  double err, r = gk15(f, v, a, b, deg, &err);
+  if (!isfinite(r)) return NAN;
+  if (err <= tol || depth >= 12) return r;
+  double m = (a + b) / 2;
+  return adapt(f, v, a, m, deg, tol / 2, depth + 1) + adapt(f, v, m, b, deg, tol / 2, depth + 1);
+}
+
+double num_integrate(const node_t *f, int v, double a, double b, int deg) {
+  if (!isfinite(a) || !isfinite(b)) return NAN;
+  if (a == b) return 0;
+  double err, r0 = gk15(f, v, a, b, deg, &err);
+  return adapt(f, v, a, b, deg, dmax(1e-12, fabs(r0) * 1e-12), 0);
+}
+
+// Dérivée par la méthode de Ridders (extrapolation de Richardson)
+double num_diff(const node_t *f, int v, double a, int deg) {
+  const int N = 8;
+  double t[8][8], h = 0.1 * dmax(1.0, fabs(a)), best = NAN, errbest = INFINITY;
+  t[0][0] = (at(f, v, a + h, deg) - at(f, v, a - h, deg)) / (2 * h);
+  for (int i = 1; i < N; i++) {
+    h /= 1.4;
+    t[0][i] = (at(f, v, a + h, deg) - at(f, v, a - h, deg)) / (2 * h);
+    double fac = 1.96;
+    for (int j = 1; j <= i; j++) {
+      t[j][i] = (t[j - 1][i] * fac - t[j - 1][i - 1]) / (fac - 1);
+      fac *= 1.96;
+      double e = dmax(fabs(t[j][i] - t[j - 1][i]), fabs(t[j][i] - t[j - 1][i - 1]));
+      if (e <= errbest) { errbest = e; best = t[j][i]; }
+    }
+    if (fabs(t[i][i] - t[i - 1][i - 1]) >= 2 * errbest) break;
+  }
+  return best;
+}
+
+static double sum_d(const node_t *n, int deg, bool prod) {
+  const node_t *lo = arg3(n), *hi = arg4(n);
+  double a = eval_d(lo, 0, g_ans_d, deg), b = eval_d(hi, 0, g_ans_d, deg);
+  if (!isfinite(a) || !isfinite(b) || a != floor(a) || b != floor(b) || b - a > 1e6) return NAN;
+  int v = var_of(n->b);
+  double r = prod ? 1 : 0;
+  for (double k = a; k <= b; k++) {
+    double t = at(n->a, v, k, deg);
+    r = prod ? r * t : r + t;
+  }
+  return r;
+}
+
 double eval_d(const node_t *n, double x, double ans, int deg) {
   if (!n) return NAN;
+  if (n->t == N_FUNC) {  // fonctions avec une variable liée : arguments évalués à part
+    switch (n->f) {
+      case F_INT:
+        return num_integrate(n->a, var_of(n->b), eval_d(arg3(n), x, ans, deg), eval_d(arg4(n), x, ans, deg), deg);
+      case F_DIFF:
+        return num_diff(n->a, var_of(n->b), eval_d(arg3(n), x, ans, deg), deg);
+      case F_SUM: case F_PROD:
+        return n->argc == 4 ? sum_d(n, deg, n->f == F_PROD) : NAN;
+      default: break;
+    }
+  }
   double a = 0, b = 0;
   if (n->a) a = eval_d(n->a, x, ans, deg);
   if (n->b) b = eval_d(n->b, x, ans, deg);
@@ -589,7 +855,8 @@ double eval_d(const node_t *n, double x, double ans, int deg) {
     case N_NUM: return ntod(n->v);
     case N_PI: return M_PI;
     case N_E: return M_E;
-    case N_X: return x;
+    case N_X: return (g_var_set >> VX) & 1 ? g_var_d[VX] : x;
+    case N_VAR: return (g_var_set >> n->idx) & 1 ? g_var_d[n->idx] : NAN;
     case N_ANS: return ans;
     case N_SEQ: return g_seq_eval ? g_seq_eval(n->argc, a) : NAN;
     case N_I: return NAN;  // non réel
@@ -599,6 +866,7 @@ double eval_d(const node_t *n, double x, double ans, int deg) {
     case N_MUL: return a * b;
     case N_DIV: return b == 0 ? NAN : a / b;
     case N_POW:
+      if (n->a->t == N_E) return exp(b);
       if (a < 0 && b != floor(b)) {
         double inv = 1 / b, r = round(inv);
         if (fabs(inv - r) < 1e-9 && ((long long)r & 1)) return -pow(-a, b);
@@ -626,23 +894,24 @@ double eval_d(const node_t *n, double x, double ans, int deg) {
         case F_FLOOR: return floor(a);
         case F_CEIL: return ceil(a);
         case F_ROUND: { double f = pow(10.0, n->argc == 2 ? b : 0); return round(a * f) / f; }
-        default: {
-          num_t r = eval_func(n, nd(a), nd(b), deg);
-          return ntod(r);
-        }
+        case F_RE: case F_CONJ: return a;
+        case F_IM: return 0;
+        default:
+          if (n->f >= F_DET && n->f <= F_SEQUENCE) return NAN;  // matrices et listes
+          return ntod(eval_func(n, nd(a), nd(b), deg));
       }
+    default: return NAN;
   }
-  return NAN;
 }
 
 bool uses_x(const node_t *n) {
   if (!n) return false;
   if (n->t == N_X) return true;
-  return uses_x(n->a) || uses_x(n->b);
+  return uses_x(n->a) || uses_x(n->b) || uses_x(n->next);
 }
 
 bool uses_i(const node_t *n) {
   if (!n) return false;
   if (n->t == N_I) return true;
-  return uses_i(n->a) || uses_i(n->b);
+  return uses_i(n->a) || uses_i(n->b) || uses_i(n->next);
 }

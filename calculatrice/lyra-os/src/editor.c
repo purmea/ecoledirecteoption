@@ -78,6 +78,8 @@ static const keymap_t KEYS[] = {
     {K_LOWER_Q, "q"}, {K_LOWER_R, "r"}, {K_LOWER_S, "s"}, {K_LOWER_T, "t"},
     {K_LOWER_U, "u"}, {K_LOWER_V, "v"}, {K_LOWER_W, "w"}, {K_LOWER_X, "x"},
     {K_LOWER_Y, "y"}, {K_LOWER_Z, "z"},
+    {K_LEFT_BRACKET, "["}, {K_RIGHT_BRACKET, "]"}, {K_LEFT_BRACE, "{"}, {K_RIGHT_BRACE, "}"},
+    {K_UNDERSCORE, "_"}, {K_STO, "\xe2\x86\x92"},
 };
 
 bool ed_key(editor_t *e, ev_t ev) {
@@ -88,6 +90,15 @@ bool ed_key(editor_t *e, ev_t ev) {
   for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
     if (KEYS[i].ev == ev) {
       ed_insert(e, KEYS[i].s);
+      return true;
+    }
+  }
+  // majuscules (noms d'unités : _N, _Hz, _Pa…)
+  static const ev_t UP[26] = {K_UPPER_A, K_UPPER_B, K_UPPER_C, K_UPPER_D, K_UPPER_E, K_UPPER_F, K_UPPER_G, K_UPPER_H, K_UPPER_I, K_UPPER_J, K_UPPER_K, K_UPPER_L, K_UPPER_M, K_UPPER_N, K_UPPER_O, K_UPPER_P, K_UPPER_Q, K_UPPER_R, K_UPPER_S, K_UPPER_T, K_UPPER_U, K_UPPER_V, K_UPPER_W, K_UPPER_X, K_UPPER_Y, K_UPPER_Z};
+  for (int i = 0; i < 26; i++) {
+    if (UP[i] == ev) {
+      char c[2] = {(char)('A' + i), 0};
+      ed_insert(e, c);
       return true;
     }
   }

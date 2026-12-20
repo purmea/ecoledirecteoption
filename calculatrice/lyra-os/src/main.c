@@ -55,7 +55,7 @@ static void draw_label(int i, int cx, int y, bool s) {
 }
 
 static void draw_home(int sel) {
-  status_bar("LYRA");
+  status_bar("APPLICATIONS");
   ui_clip(0, SB_H, SCR_W, HOME_H);
   fill(0, SB_H, SCR_W, HOME_H, HOME_BG);
   int cw = (SCR_W - 8) / COLS;
@@ -115,6 +115,7 @@ void lyra_main(void) {
     // un fichier d'une version précédente est ignoré (réglages par défaut)
     if (plat_load("reglages", "lyr", &s, sizeof s) == sizeof s && s.version == LYRA_SETTINGS_V) g_settings = s;
     plat_set_brightness(g_settings.brightness);
+    plat_led(g_settings.led);
   }
   // Touche maison : on revient ici depuis n'importe quel écran
   if (setjmp(g_home_jmp) == 2) {  // fin demandée (simulateur)

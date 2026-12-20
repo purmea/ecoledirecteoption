@@ -7,18 +7,20 @@
 #include "editor.h"
 #include "layout.h"
 #include "lyra.h"
+#include "valeur.h"
 #include <math.h>
 
-#define HMAX 24
+#define HMAX 16
 #define TOP SB_H
 #define INPUT_Y (SCR_H - 30)
 #define HIST_H (INPUT_Y - 1 - TOP)
 
 typedef struct {
   char in[ED_MAX + 1];
-  num_t res;
-  bool cx;      // résultat complexe (re + i·im) : res n'est pas utilisé
-  cx_t z;
+  char out[OUT_MAX];  // résultat exact (ou décimal)
+  char alt[ALT_MAX];  // valeur décimale affichée après « = » ou « ≈ »
+  int8_t err;
+  bool approx;
 } entry_t;
 
 // État gardé quand on quitte l'application (dans g_app)
@@ -26,17 +28,13 @@ typedef struct {
   entry_t h[HMAX];
   int hn;
   editor_t ed;
-  num_t ans;
-  bool ans_set;
-  bool ans_cx;
-  cx_t ans_z;
+  char ans[OUT_MAX];  // dernier résultat, en pleine précision
+  vars_t vars;        // variables mémorisées (« 3→a »)
 } calc_state_t;
 #define CS ((calc_state_t *)g_app.c)
 #define H (CS->h)
 #define hn (CS->hn)
 #define ED (CS->ed)
-#define ANS (CS->ans)
-#define ans_set (CS->ans_set)
 // Couleurs de l'historique : sélection bleutée et filet entre les calculs
 #define C_HSEL RGB(0xdc, 0xe5, 0xf2)
 #define C_HSEP RGB(0xcd, 0xd5, 0xe0)
@@ -50,41 +48,13 @@ static void arena_reset(arena_t *a) {
   a->used = 0;
 }
 
-// Le développement décimal est-il exact (dénominateur 2^a·5^b) ?
-static bool decimal_exact(num_t v) {
-  if (v.k != NK_Q) return false;
-  int64_t d = v.d;
-  while (d % 2 == 0) d /= 2;
-  while (d % 5 == 0) d /= 5;
-  if (d != 1) return false;
-  char b[48];
-  return fmt_double(ntod(v), b, 10) && strchr(b, 0xE1) == NULL;
+// Ajoute t à la fin de b (taille n)
+static void str_cat(char *b, size_t n, const char *t) {
+  size_t l = strlen(b);
+  while (*t && l + 1 < n) b[l++] = *t++;
+  b[l] = 0;
 }
 
-// Nombre complexe écrit en ligne : « a+bi » ou « r·e^(θi) » selon les Paramètres
-static void cx_text(cx_t z, char *out, int max) {
-  char a[40], b[40];
-  if (g_settings.complex == CPLX_EXP && z.im != 0) {
-    double r = hypot(z.re, z.im), t = atan2(z.im, z.re);
-    fmt_result(t, b);
-    if (fabs(r - 1) < 1e-14) snprintf(out, max, "e^(%si)", b);
-    else {
-      fmt_result(r, a);
-      snprintf(out, max, "%se^(%si)", a, b);
-    }
-    return;
-  }
-  fmt_result(fabs(z.im), b);
-  const char *coef = strcmp(b, "1") == 0 ? "" : b;
-  if (z.im == 0) fmt_result(z.re, out);
-  else if (z.re == 0) snprintf(out, max, "%s%si", z.im < 0 ? "-" : "", coef);
-  else {
-    fmt_result(z.re, a);
-    snprintf(out, max, "%s%s%si", a, z.im < 0 ? "-" : "+", coef);
-  }
-}
-
-// Texte affiché tel quel (en ligne) ou mis en forme en 2D (écriture naturelle)
 static dnode_t *lay_src(const char *src, arena_t *ar) {
   if (!g_settings.linear) {
     node_t *n = parse(src, ar);
@@ -96,46 +66,35 @@ static dnode_t *lay_src(const char *src, arena_t *ar) {
   return lay_text(c, ar);
 }
 
-static dnode_t *result_layout(const entry_t *e, arena_t *ar) {
-  num_t v = e->res;
-  if (e->cx) {
-    char b[96];
-    cx_text(e->z, b, sizeof b);
-    return lay_src(b, ar);
-  }
-  if (v.k == NK_ERR) return lay_num(v, ar);
-  if (v.k == NK_D) {
-    char b[48];
-    fmt_result(v.v, b);
-    return lay_src(b, ar);
-  }
-  dnode_t *ex;
-  if (g_settings.linear) {
-    char b[96];
-    num_linear(v, b, sizeof b);
-    ex = lay_src(b, ar);
-  } else {
-    ex = lay_num(v, ar);
-  }
-  char *b = arena_alloc(ar, 48);
-  if (!b) return ex;
-  fmt_result(ntod(v), b);
-  // entier en écriture décimale : rien à ajouter
-  if (v.k == NK_Q && v.d == 1 && g_settings.display == DISP_DEC && !strchr(b, 0xE1)) return ex;
-  dnode_t *r = lay_row2(ex, lay_text(decimal_exact(v) || (v.k == NK_Q && v.d == 1) ? " = " : " \xe2\x89\x88 ", ar), ar);
-  return lay_row2(r, lay_text(b, ar), ar);
-}
+typedef struct { dnode_t *in, *out, *out2; int hin, hout; } built_t;
 
-typedef struct { dnode_t *in, *out; int hin, hout; } built_t;
-
+/* Résultat : « exact = décimal » sur une ligne, ou sur deux lignes
+ * (la valeur décimale en dessous) quand c'est trop large */
 static built_t build(int i, arena_t *ar) {
+  const entry_t *e = &H[i];
   built_t b;
-  b.in = lay_src(H[i].in, ar);
-  b.out = result_layout(&H[i], ar);
+  b.in = lay_src(e->in, ar);
+  b.out2 = NULL;
+  if (e->err) {
+    b.out = lay_text(err_text((err_t)e->err), ar);
+  } else {
+    b.out = lay_src(e->out, ar);
+    if (e->alt[0]) {
+      dnode_t *sign = lay_text(e->approx ? "\xe2\x89\x88 " : "= ", ar), *alt = lay_src(e->alt, ar);
+      dnode_t *one = lay_row2(lay_row2(b.out, lay_text(" ", ar), ar), lay_row2(sign, alt, ar), ar);
+      lay_measure(one, false);
+      if (one->w <= SCR_W - 14) b.out = one;
+      else b.out2 = lay_row2(sign, alt, ar);
+    }
+  }
   lay_measure(b.in, false);
   lay_measure(b.out, false);
   b.hin = b.in->h + 8;
   b.hout = b.out->h + 8;
+  if (b.out2) {
+    lay_measure(b.out2, false);
+    b.hout += b.out2->h + 4;
+  }
   return b;
 }
 
@@ -171,7 +130,12 @@ static void draw_history(void) {
     fill(0, y, SCR_W, b.hout, bg);
     int x = SCR_W - 8 - b.out->w;
     if (x < 6) x = 6;
-    lay_draw(b.out, x, y + 4, false, !H[i].cx && H[i].res.k == NK_ERR ? C_CORAL : C_INK, bg);
+    lay_draw(b.out, x, y + 4, false, H[i].err ? C_CORAL : C_INK, bg);
+    if (b.out2) {
+      x = SCR_W - 8 - b.out2->w;
+      if (x < 6) x = 6;
+      lay_draw(b.out2, x, y + 8 + b.out->h, false, C_INK, bg);
+    }
     // Saisie (alignée à gauche)
     y -= b.hin;
     bg = sIn ? C_HSEL : C_WHITE;
@@ -196,96 +160,299 @@ static void draw_all(bool caret) {
   draw_input(caret);
 }
 
-static void push(const char *in, num_t r, bool cx, cx_t z) {
+static void push(const char *in, const vres_t *r) {
   if (hn == HMAX) {
     memmove(H, H + 1, sizeof(entry_t) * (HMAX - 1));
     hn--;
   }
-  strncpy(H[hn].in, in, ED_MAX);
-  H[hn].in[ED_MAX] = 0;
-  H[hn].res = r;
-  H[hn].cx = cx;
-  H[hn].z = z;
-  hn++;
+  entry_t *e = &H[hn++];
+  strncpy(e->in, in, ED_MAX);
+  e->in[ED_MAX] = 0;
+  strcpy(e->out, r->out);
+  strcpy(e->alt, r->alt);
+  e->err = (int8_t)r->err;
+  e->approx = r->approx;
 }
 
+// Résultat de travail, dans la zone libre de g_app (pas de mémoire statique en plus)
+#define VRES ((vres_t *)APP_FREE(sizeof(calc_state_t)))
+
 static bool compute(const char *src) {
-  arena_t ar;
-  arena_reset(&ar);
-  node_t *n = parse(src, &ar);
-  if (!n) {
+  vres_t *rp = VRES;
+#define r (*rp)
+  char in[ED_MAX + 1];
+  strcpy(in, src);  // src peut être une entrée de l'historique
+  val_compute(in, CS->ans, &r);
+  if (r.err == ERR_SYNTAX || r.err == ERR_X) {
     draw_all(true);
-    toast("Erreur de syntaxe");
+    toast(r.err == ERR_X ? "x n'a pas de valeur ici" : "Erreur de syntaxe");
     return false;
   }
-  // ans complexe : seul le calcul complexe peut s'en servir
-  num_t r = eval_exact(n, !ans_set ? nq(0, 1) : CS->ans_cx ? nerr(ERR_NONREAL) : ANS, g_settings.angle);
-  if (r.k == NK_ERR && r.err == ERR_X) {
-    draw_all(true);
-    toast("x n'a pas de valeur ici");
-    return false;
-  }
-  /* Nombres complexes : quand la saisie contient i, ou quand le résultat
-   * n'est pas réel et que la forme complexe est choisie dans les Paramètres */
-  cx_t z = {0, 0};
-  bool cx = false;
-  if (r.k == NK_ERR && r.err == ERR_NONREAL && (uses_i(n) || g_settings.complex != CPLX_REAL || CS->ans_cx)) {
-    cx_t a = !ans_set ? (cx_t){0, 0} : CS->ans_cx ? CS->ans_z : (cx_t){ntod(ANS), 0};
-    if (eval_cx(n, a, g_settings.angle, &z)) {
-      if (z.im == 0) r = nd(z.re);
-      else cx = true;
-    } else {
-      r = nerr(ERR_UNDEF);
-    }
-  }
-  push(src, r, cx, z);
-  if (cx) {
-    ans_set = true;
-    CS->ans_cx = true;
-    CS->ans_z = z;
-  } else if (r.k != NK_ERR) {
-    ANS = r;
-    ans_set = true;
-    CS->ans_cx = false;
-  }
+  push(in, &r);
+  if (r.err == ERR_NONE) strcpy(CS->ans, r.ans);
   return true;
+#undef r
 }
 
 typedef struct { const char *label, *ins; } tool_t;
-static const tool_t TOOLS[] = {
-    {"abs(x)      valeur absolue", "abs("},
-    {"root(x,n)   racine n-ie" "\xcc\x80" "me", "root("},
-    {"x!          factorielle", "!"},
-    {"floor(x)    partie entie" "\xcc\x80" "re", "floor("},
-    {"ceil(x)     arrondi supe" "\xcc\x81" "rieur", "ceil("},
-    {"round(x,n)  arrondi", "round("},
+static const tool_t T_ANALYSE[] = {
+    {"diff(f,x,a)    nombre d\xc3\xa9riv\xc3\xa9", "diff("},
+    {"int(f,x,a,b)   int\xc3\xa9grale", "int("},
+    {"sum(f,k,m,n)   somme", "sum("},
+    {"product(f,k,m,n)  produit", "product("},
+    {"abs(x)         valeur absolue", "abs("},
+    {"root(x,n)      racine n-i" E_GRAVE "me", "root("},
+    {"log(x,b)       logarithme de base b", "log("},
+};
+static const tool_t T_CPLX[] = {
+    {"i              nombre imaginaire", "i"},
+    {"re(z)          partie r" E_AIGU "elle", "re("},
+    {"im(z)          partie imaginaire", "im("},
+    {"arg(z)         argument", "arg("},
+    {"conj(z)        conjugu" E_AIGU, "conj("},
+    {"abs(z)         module", "abs("},
+};
+static const tool_t T_ARITH[] = {
+    {"gcd(a,b)       PGCD", "gcd("},
+    {"lcm(a,b)       PPCM", "lcm("},
+    {"rem(a,b)       reste", "rem("},
+    {"quo(a,b)       quotient", "quo("},
+    {"floor(x)       partie enti" E_GRAVE "re", "floor("},
+    {"ceil(x)        arrondi sup" E_AIGU "rieur", "ceil("},
+    {"round(x,n)     arrondi", "round("},
+    {"0b             nombre binaire", "0b"},
+    {"0x             nombre hexad" E_AIGU "cimal", "0x"},
+};
+static const tool_t T_PROBA[] = {
+    {"x!             factorielle", "!"},
     {"binomial(n,k)  combinaisons", "binomial("},
     {"permute(n,k)   arrangements", "permute("},
-    {"gcd(a,b)    PGCD", "gcd("},
-    {"lcm(a,b)    PPCM", "lcm("},
-    {"log(x,b)    logarithme de base b", "log("},
-    {"sinh(x)", "sinh("},
-    {"cosh(x)", "cosh("},
-    {"tanh(x)", "tanh("},
-    {"e           constante d'Euler", "e"},
-    {"i           nombre imaginaire", "i"},
-    {"re(z)       partie re" "\xcc\x81" "elle", "re("},
-    {"im(z)       partie imaginaire", "im("},
-    {"arg(z)      argument", "arg("},
-    {"conj(z)     conjugue" "\xcc\x81", "conj("},
+};
+static const tool_t T_MAT[] = {
+    {"[[1,2][3,4]]   nouvelle matrice", "[["},
+    {"det(M)         d" E_AIGU "terminant", "det("},
+    {"inverse(M)     inverse", "inverse("},
+    {"transpose(M)   transpos" E_AIGU "e", "transpose("},
+    {"trace(M)       trace", "trace("},
+    {"dim(M)         dimensions", "dim("},
+    {"identity(n)    matrice identit" E_AIGU, "identity("},
+    {"ref(M)         forme " E_AIGU "chelonn" E_AIGU "e", "ref("},
+    {"rref(M)        forme r" E_AIGU "duite", "rref("},
+};
+static const tool_t T_LIST[] = {
+    {"{1,2,3}        nouvelle liste", "{"},
+    {"mean(L)        moyenne", "mean("},
+    {"med(L)         m" E_AIGU "diane", "med("},
+    {"min(L)         minimum", "min("},
+    {"max(L)         maximum", "max("},
+    {"sum(L)         somme", "sum("},
+    {"product(L)     produit", "product("},
+    {"var(L)         variance", "var("},
+    {"stddev(L)      " E_AIGU "cart type", "stddev("},
+    {"sort(L)        tri croissant", "sort("},
+    {"dim(L)         taille", "dim("},
+    {"sequence(f,k,n)  liste f(1)\xe2\x80\xa6" "f(n)", "sequence("},
+};
+static const tool_t T_HYP[] = {
+    {"sinh(x)", "sinh("}, {"cosh(x)", "cosh("}, {"tanh(x)", "tanh("},
+    {"e              constante d'Euler", "e"},
+};
+static const tool_t T_VAR[] = {
+    {"\xe2\x86\x92" "a          ranger dans a", "\xe2\x86\x92"},
+    {"\xe2\x86\x92_unit\xc3\xa9     convertir", "\xe2\x86\x92_"},
+};
+#define TN(t) (int)(sizeof(t) / sizeof((t)[0]))
+static const struct { const char *name; const tool_t *t; int n; } CATS[] = {
+    {"Analyse", T_ANALYSE, TN(T_ANALYSE)},
+    {"Nombres complexes", T_CPLX, TN(T_CPLX)},
+    {"Arithm" E_AIGU "tique", T_ARITH, TN(T_ARITH)},
+    {"Probabilit" E_AIGU "s", T_PROBA, TN(T_PROBA)},
+    {"Matrices", T_MAT, TN(T_MAT)},
+    {"Listes", T_LIST, TN(T_LIST)},
+    {"Unit" E_AIGU "s", NULL, 0},
+    {"Trigonom" E_AIGU "trie hyperbolique", T_HYP, TN(T_HYP)},
+    {"Variables et conversions", T_VAR, TN(T_VAR)},
 };
 
+// Unités d'une catégorie : « km   kilomètre »
+static void unit_menu(void) {
+  char lines[16][40];
+  const char *items[16];
+  int ci = menu("Unit" E_AIGU "s", UNIT_CATS, UNIT_NCATS, 0);
+  if (ci < 0) return;
+  int idx[16], n = 0;
+  for (int i = 0; i < UNIT_COUNT && n < 16; i++) {
+    if (UNITS[i].cat != ci) continue;
+    // nom de l'unité, aligné sur 7 caractères (µ et Ω comptent pour un)
+    int w = 0;
+    lines[n][0] = 0;
+    str_cat(lines[n], sizeof lines[n], UNITS[i].name);
+    for (const char *c = UNITS[i].name; *c; c++) w += ((unsigned char)*c & 0xC0) != 0x80;
+    while (w++ < 7) str_cat(lines[n], sizeof lines[n], " ");
+    str_cat(lines[n], sizeof lines[n], UNITS[i].label);
+    items[n] = lines[n];
+    idx[n++] = i;
+  }
+  int c = menu(UNIT_CATS[ci], items, n, 0);
+  if (c < 0) return;
+  ed_insert(&ED, "_");
+  ed_insert(&ED, UNITS[idx[c]].name);
+}
+
 static void toolbox(void) {
-  const char *items[sizeof(TOOLS) / sizeof(TOOLS[0])];
-  int n = sizeof(TOOLS) / sizeof(TOOLS[0]);
-  for (int i = 0; i < n; i++) items[i] = TOOLS[i].label;
-  int c = menu("Outils", items, n, 0);
-  if (c >= 0) ed_insert(&ED, TOOLS[c].ins);
+  const char *names[TN(CATS)];
+  for (int i = 0; i < TN(CATS); i++) names[i] = CATS[i].name;
+  static int last = 0;
+  int k = menu("Outils", names, TN(CATS), last);
+  if (k < 0) return;
+  last = k;
+  if (!CATS[k].t) { unit_menu(); return; }
+  const char *items[16];
+  for (int i = 0; i < CATS[k].n; i++) items[i] = CATS[k].t[i].label;
+  int c = menu(CATS[k].name, items, CATS[k].n, 0);
+  if (c >= 0) ed_insert(&ED, CATS[k].t[c].ins);
+}
+
+/* « Plus de résultats » (flèche droite sur un résultat) : écritures en
+ * binaire et en hexadécimal, facteurs premiers, nombre mixte, module et
+ * argument, formes d'un nombre complexe, déterminant d'une matrice… */
+static char (*s_more)[OUT_MAX];  // sur la pile de more_results
+static int s_nmore;
+
+static void more_add(const char *label, const char *val) {
+  if (s_nmore >= 8 || !val[0]) return;
+  snprintf(s_more[s_nmore++], OUT_MAX, "%s%s", label, val);
+}
+static void more_calc(const char *label, const char *fmt, const char *arg, int cplx) {
+  vres_t *rp = VRES;
+#define r (*rp)
+  char src[ED_MAX + 1];
+  snprintf(src, sizeof src, fmt, arg);
+  int keep = g_settings.complex;
+  if (cplx >= 0) g_settings.complex = cplx;
+  val_compute(src, CS->ans, &r);
+  g_settings.complex = keep;
+  if (r.err) return;
+  char line[OUT_MAX];
+  snprintf(line, sizeof line, "%s%s", r.out, r.alt[0] ? (r.approx ? " \xe2\x89\x88 " : " = ") : "");
+  if (r.alt[0]) str_cat(line, sizeof line, r.alt);
+  more_add(label, line);
+#undef r
+}
+
+// Entier signé écrit en décimal au début de s ; renvoie la fin, NULL si aucun chiffre
+static const char *read_int(const char *s, long long *v) {
+  bool neg = *s == '-';
+  if (neg) s++;
+  if (*s < '0' || *s > '9') return NULL;
+  long long x = 0;
+  while (*s >= '0' && *s <= '9') {
+    if (x > 922337203685477579LL) return NULL;
+    x = x * 10 + (*s++ - '0');
+  }
+  *v = neg ? -x : x;
+  return s;
+}
+
+// Entier en base 2, 10 ou 16 (sans dépendre de %llu / %llX)
+static void utoa_base(unsigned long long u, int base, char *out) {
+  char t[70];
+  int n = 0;
+  do {
+    t[n++] = "0123456789ABCDEF"[u % base];
+    u /= base;
+  } while (u && n < 68);
+  for (int i = 0; i < n; i++) out[i] = t[n - 1 - i];
+  out[n] = 0;
+}
+
+static void more_results(const entry_t *e) {
+  char more[8][OUT_MAX];
+  s_more = more;
+  s_nmore = 0;
+  const char *o = e->out;
+  char b[80];
+  bool cplx = strchr(o, 'i') != NULL;
+  if (o[0] == '[') {
+    more_calc("D" E_AIGU "terminant : ", "det(%s)", o, -1);
+    more_calc("Trace : ", "trace(%s)", o, -1);
+    more_calc("Inverse : ", "inverse(%s)", o, -1);
+    more_calc("Forme r" E_AIGU "duite : ", "rref(%s)", o, -1);
+  } else if (o[0] == '{') {
+    more_calc("Moyenne : ", "mean(%s)", o, -1);
+    more_calc("Somme : ", "sum(%s)", o, -1);
+    more_calc("Tri" E_AIGU "e : ", "sort(%s)", o, -1);
+  } else if (cplx) {
+    more_calc("Module : ", "abs(%s)", o, -1);
+    more_calc("Argument : ", "arg(%s)", o, -1);
+    more_calc("Alg" E_AIGU "brique : ", "%s", o, CPLX_ALG);
+    more_calc("Exponentielle : ", "%s", o, CPLX_EXP);
+  } else if (!strchr(o, '_')) {
+    long long v = 0;
+    const char *end = read_int(o, &v);
+    if (end && *end == 0 && v != 0) {
+      unsigned long long u = v < 0 ? -(unsigned long long)v : (unsigned long long)v;
+      char digits[70];
+      utoa_base(u, 2, digits);
+      snprintf(b, sizeof b, "%s0b%s", v < 0 ? "-" : "", digits);
+      more_add("Binaire : ", b);
+      utoa_base(u, 16, digits);
+      snprintf(b, sizeof b, "%s0x%s", v < 0 ? "-" : "", digits);
+      more_add("Hexad" E_AIGU "cimal : ", b);
+      // décomposition en facteurs premiers
+      b[0] = 0;
+      if (v < 0) strcpy(b, "-");
+      for (unsigned long long p = 2, t = u; t > 1; p++) {
+        if (p * p > t) p = t;
+        int k = 0;
+        while (t % p == 0) { t /= p; k++; }
+        if (!k) continue;
+        size_t l = strlen(b);
+        if (l && b[l - 1] != '-') str_cat(b, sizeof b, "\xc3\x97");
+        char f[40];
+        utoa_base(p, 10, f);
+        if (k > 1) snprintf(f + strlen(f), sizeof f - strlen(f), "^%d", k);
+        str_cat(b, sizeof b, f);
+      }
+      if (u > 1) more_add("Facteurs premiers : ", b);
+    } else {
+      long long p, q;
+      const char *m = read_int(o, &p);
+      const char *t = m && *m == '/' ? read_int(m + 1, &q) : NULL;
+      if (t && *t == 0 && q > 0) {
+        long long ip = p / q, rp = p % q;
+        if (ip != 0) {
+          snprintf(b, sizeof b, "%lld %lld/%lld", ip, rp < 0 ? -rp : rp, q);
+          more_add("Nombre fractionnaire : ", b);
+        }
+      }
+      if (e->alt[0]) more_add("D" E_AIGU "cimal : ", e->alt);
+    }
+  }
+  if (s_nmore == 0) {
+    toast("Pas d'autre r" E_AIGU "sultat");
+    return;
+  }
+  const char *items[8];
+  for (int i = 0; i < s_nmore; i++) items[i] = s_more[i];
+  int c = menu("Plus de r" E_AIGU "sultats", items, s_nmore, 0);
+  if (c < 0) return;
+  const char *v = strstr(s_more[c], " : ");
+  v = v ? v + 3 : s_more[c];
+  char ins[OUT_MAX];
+  strncpy(ins, v, sizeof ins - 1);
+  ins[sizeof ins - 1] = 0;
+  char *eq = strstr(ins, " = ");
+  if (!eq) eq = strstr(ins, " \xe2\x89\x88 ");
+  if (eq) *eq = 0;
+  ed_insert(&ED, ins);
+  sel = -1;
 }
 
 void app_calculs(void) {
-  _Static_assert(sizeof(calc_state_t) <= APP_SIZE, "g_app trop petit");
+  _Static_assert(((sizeof(calc_state_t) + 7) & ~7) + sizeof(vres_t) <= APP_SIZE, "g_app trop petit");
   app_load("calculs", sizeof(calc_state_t));
+  g_vars = &CS->vars;
   sel = -1;
   part = 0;
   bottom = -1;
@@ -313,16 +480,10 @@ void app_calculs(void) {
         else sel = -1;
       } else if (ev == K_OK || ev == K_EXE) {
         if (part == 1) ed_insert(&ED, H[sel].in);
-        else if (H[sel].cx) {
-          char b[96];
-          cx_text(H[sel].z, b, sizeof b);
-          ed_insert(&ED, b);
-        } else if (H[sel].res.k != NK_ERR) {
-          char b[96];
-          num_linear(H[sel].res, b, sizeof b);
-          ed_insert(&ED, b);
-        }
+        else if (!H[sel].err) ed_insert(&ED, H[sel].out);
         sel = -1;
+      } else if (ev == K_RIGHT && part == 0 && !H[sel].err) {
+        more_results(&H[sel]);
       } else if (ev == K_BACKSPACE) {
         memmove(H + sel, H + sel + 1, sizeof(entry_t) * (hn - sel - 1));
         hn--;
@@ -367,10 +528,26 @@ void app_calculs(void) {
         toolbox();
         draw_all(caret);
         break;
-      case K_VAR:
-        if (ans_set) ed_insert(&ED, "ans");
-        draw_input(caret);
+      case K_VAR: {
+        // ans et variables mémorisées
+        char lines[VAR_SLOTS][VAR_LEN + 8];
+        const char *items[VAR_SLOTS + 1] = {"ans"};
+        int n = 1, which[VAR_SLOTS + 1];
+        for (int i = 0; i < VAR_SLOTS; i++) {
+          if (!CS->vars.name[i]) continue;
+          snprintf(lines[n - 1], sizeof lines[0], "%c = %s", CS->vars.name[i], CS->vars.txt[i]);
+          items[n] = lines[n - 1];
+          which[n++] = i;
+        }
+        int c = menu("Variables", items, n, 0);
+        if (c == 0) ed_insert(&ED, "ans");
+        else if (c > 0) {
+          char v[2] = {CS->vars.name[which[c]], 0};
+          ed_insert(&ED, v);
+        }
+        draw_all(caret);
         break;
+      }
       default:
         if (ed_key(&ED, ev)) draw_input(caret);
     }
