@@ -1,10 +1,13 @@
-// Lyra pour NumWorks : dessin à l'écran (couleurs, texte, formes, barre d'état, menus).
+// Lyra : dessin à l'écran (couleurs, texte, formes, barre d'état, menus).
+// Tout est dessiné dans une image de l'écran en mémoire, envoyée d'un bloc à
+// l'afficheur avant chaque attente de touche : pas d'effet de vague.
 #ifndef LYRA_UI_H
 #define LYRA_UI_H
 
-#include <eadk.h>
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "keys.h"
 
 #define SCR_W 320
 #define SCR_H 240
@@ -29,11 +32,11 @@ typedef uint16_t color_t;
 #define C_GRID RGB(0xe9, 0xed, 0xf1)
 #define C_AXIS RGB(0x9a, 0xa6, 0xb2)
 
-// Accents écrits en marques combinées (la police système n'a pas les lettres accentuées)
-#define E_AIGU "e\xcc\x81"
-#define E_GRAVE "e\xcc\x80"
-#define E_MAJ_AIGU "E\xcc\x81"
-#define A_GRAVE "a\xcc\x80"
+// Lettres accentuées (les marques combinées « e » + « ́ » sont aussi acceptées)
+#define E_AIGU "\xc3\xa9"
+#define E_GRAVE "\xc3\xa8"
+#define E_MAJ_AIGU "\xc3\x89"
+#define A_GRAVE "\xc3\xa0"
 
 #define FONT_LW 10
 #define FONT_LH 18
@@ -55,14 +58,18 @@ void text(const char *s, int x, int y, bool large, color_t fg, color_t bg);
 void text_center(const char *s, int cx, int y, bool large, color_t fg, color_t bg);
 void text_right(const char *s, int rx, int y, bool large, color_t fg, color_t bg);
 
-// Barre d'état : unité d'angle et modificateurs à gauche, titre au centre
-// (les applications externes n'ont pas accès au niveau de batterie)
+void blit(int x, int y, int w, int h, const uint16_t *px, const uint8_t *alpha);
+
+// Barre d'état : unité d'angle et modificateurs à gauche, titre au centre, batterie à droite
 void status_bar(const char *title);
 extern int g_shift, g_alpha;   // indicateurs de modificateurs (pour l'affichage)
 
 // Événements : renvoie l'événement suivant (EV_NONE à l'expiration du délai)
 #define EV_NONE 0xFFFF
-eadk_event_t next_event(int timeout_ms);
+ev_t next_event(int timeout_ms);
+void ui_flush(void);          // envoie à l'afficheur ce qui a changé
+void ui_refresh_screen(void); // renvoie tout l'écran (après une mise en veille)
+void ui_sleep(int ms);        // affiche puis attend
 
 // Menu déroulant bloquant : renvoie l'indice choisi ou -1
 int menu(const char *title, const char *const *items, int n, int sel);

@@ -1,3 +1,4 @@
+#include "compat.h"
 #include "layout.h"
 
 #include <stdio.h>

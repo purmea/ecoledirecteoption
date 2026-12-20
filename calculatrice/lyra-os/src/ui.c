@@ -1,10 +1,47 @@
+#include "compat.h"
 #include "ui.h"
 
+#include <setjmp.h>
 #include <string.h>
 
 #include "lyra.h"
+#include "plat.h"
+#include "res.h"
 
 int g_shift = 0, g_alpha = 0;
+
+/* Image de l'écran. Sur la calculatrice, elle occupe la zone de mémoire de
+ * travail prévue par le système (section .bss.$poincare_pool). */
+#ifdef PLATFORM_DEVICE
+__attribute__((section(".bss.$poincare_pool"), used))
+#endif
+color_t g_fb[SCR_H][SCR_W];
+
+// Zone modifiée depuis le dernier envoi (lignes d_y0 à d_y1 exclue)
+static int d_y0 = SCR_H, d_y1 = 0;
+static inline void dirty(int y0, int y1) {
+  if (y0 < d_y0) d_y0 = y0;
+  if (y1 > d_y1) d_y1 = y1;
+}
+
+void ui_flush(void) {
+  if (d_y1 <= d_y0) return;
+  plat_vblank();
+  plat_push(0, d_y0, SCR_W, d_y1 - d_y0, &g_fb[d_y0][0]);
+  d_y0 = SCR_H;
+  d_y1 = 0;
+}
+
+void ui_refresh_screen(void) {
+  d_y0 = 0;
+  d_y1 = SCR_H;
+  ui_flush();
+}
+
+void ui_sleep(int ms) {
+  ui_flush();
+  plat_msleep(ms);
+}
 
 static rect_t s_clip = {0, 0, SCR_W, SCR_H};
 
@@ -24,7 +61,34 @@ void fill(int x, int y, int w, int h, color_t c) {
   if (x1 > s_clip.x + s_clip.w) x1 = s_clip.x + s_clip.w;
   if (y1 > s_clip.y + s_clip.h) y1 = s_clip.y + s_clip.h;
   if (x1 <= x || y1 <= y) return;
-  eadk_display_push_rect_uniform((eadk_rect_t){(uint16_t)x, (uint16_t)y, (uint16_t)(x1 - x), (uint16_t)(y1 - y)}, c);
+  dirty(y, y1);
+  for (int j = y; j < y1; j++) {
+    color_t *row = &g_fb[j][x];
+    for (int i = x; i < x1; i++) *row++ = c;
+  }
+}
+
+static inline color_t mix(color_t a, color_t b, int t, int tmax) {
+  // a vers b, t/tmax
+  int ra = a >> 11, ga = (a >> 5) & 63, ba = a & 31;
+  int rb = b >> 11, gb = (b >> 5) & 63, bb = b & 31;
+  int r = ra + (rb - ra) * t / tmax, g = ga + (gb - ga) * t / tmax, bl = ba + (bb - ba) * t / tmax;
+  return (color_t)((r << 11) | (g << 5) | bl);
+}
+
+void blit(int x, int y, int w, int h, const uint16_t *px, const uint8_t *alpha) {
+  for (int j = 0; j < h; j++) {
+    int yy = y + j;
+    if (yy < s_clip.y || yy >= s_clip.y + s_clip.h) continue;
+    for (int i = 0; i < w; i++) {
+      int xx = x + i;
+      if (xx < s_clip.x || xx >= s_clip.x + s_clip.w) continue;
+      int a = alpha ? alpha[j * w + i] : 255;
+      if (a == 0) continue;
+      g_fb[yy][xx] = a == 255 ? px[j * w + i] : mix(g_fb[yy][xx], px[j * w + i], a, 255);
+    }
+    dirty(yy, yy + 1);
+  }
 }
 
 void pixel(int x, int y, color_t c) { fill(x, y, 1, 1, c); }
@@ -89,31 +153,77 @@ int text_len(const char *s) {
 
 int text_w(const char *s, bool large) { return text_len(s) * (large ? FONT_LW : FONT_SW); }
 
-void text(const char *s, int x, int y, bool large, color_t fg, color_t bg) {
-  int cw = large ? FONT_LW : FONT_SW, ch = large ? FONT_LH : FONT_SH;
-  if (y < s_clip.y || y + ch > s_clip.y + s_clip.h) return;
-  // On saute les caractères qui sortent de la zone visible
-  char buf[256];
-  int n = 0, cx = x, start = -1;
-  const char *p = s;
-  while (*p && n < (int)sizeof(buf) - 5) {
-    uint32_t cp;
-    int k = utf8(p, &cp);
-    bool comb = cp >= 0x300 && cp <= 0x36F;
-    int cx0 = comb ? cx - cw : cx;
-    bool vis = cx0 >= s_clip.x && cx0 + cw <= s_clip.x + s_clip.w;
-    if (vis) {
-      if (start < 0) start = cx0;
-      memcpy(buf + n, p, k);
-      n += k;
-    } else if (start >= 0 && !comb) {
-      break;
+// Lettre accentuée équivalente à « base + marque combinée » (0 si aucune)
+static uint32_t compose(uint32_t base, uint32_t mark) {
+  static const char *const vowels = "AEIOUaeiouCcNnYy";
+  // tables : grave, aigu, circonflexe, tilde, tréma (Latin-1), cédille
+  static const uint16_t T[6][16] = {
+      {0xC0, 0xC8, 0xCC, 0xD2, 0xD9, 0xE0, 0xE8, 0xEC, 0xF2, 0xF9, 0, 0, 0, 0, 0, 0},
+      {0xC1, 0xC9, 0xCD, 0xD3, 0xDA, 0xE1, 0xE9, 0xED, 0xF3, 0xFA, 0, 0, 0, 0, 0xDD, 0xFD},
+      {0xC2, 0xCA, 0xCE, 0xD4, 0xDB, 0xE2, 0xEA, 0xEE, 0xF4, 0xFB, 0, 0, 0, 0, 0, 0},
+      {0xC3, 0, 0, 0xD5, 0, 0xE3, 0, 0, 0xF5, 0, 0, 0, 0xD1, 0xF1, 0, 0},
+      {0xC4, 0xCB, 0xCF, 0xD6, 0xDC, 0xE4, 0xEB, 0xEF, 0xF6, 0xFC, 0, 0, 0, 0, 0x178, 0xFF},
+      {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xC7, 0xE7, 0, 0, 0, 0},
+  };
+  int m = mark == 0x300 ? 0 : mark == 0x301 ? 1 : mark == 0x302 ? 2 : mark == 0x303 ? 3
+        : mark == 0x308 ? 4 : mark == 0x327 ? 5 : -1;
+  if (m < 0 || base > 0x7F) return 0;
+  const char *p = strchr(vowels, (int)base);
+  if (!p || !base) return 0;
+  return T[m][p - vowels];
+}
+
+static const uint8_t *glyph(uint32_t cp, bool large) {
+  int lo = 0, hi = FONT_COUNT - 1;
+  while (lo <= hi) {
+    int mid = (lo + hi) / 2;
+    if (FONT_CODES[mid] == cp) {
+      int bytes = large ? (FONT_LW * FONT_LH + 1) / 2 : (FONT_SW * FONT_SH + 1) / 2;
+      return (large ? FONT_L : FONT_S) + mid * bytes;
     }
-    if (!comb) cx += cw;
-    p += k;
+    if (FONT_CODES[mid] < cp) lo = mid + 1;
+    else hi = mid - 1;
   }
-  buf[n] = 0;
-  if (n && start >= 0) eadk_display_draw_string(buf, (eadk_point_t){(uint16_t)start, (uint16_t)y}, large, fg, bg);
+  return 0;
+}
+
+static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_t bg) {
+  int w = large ? FONT_LW : FONT_SW, h = large ? FONT_LH : FONT_SH;
+  fill(x, y, w, h, bg);
+  const uint8_t *g = glyph(cp, large);
+  if (!g) g = glyph('?', large);
+  for (int j = 0; j < h; j++) {
+    int yy = y + j;
+    if (yy < s_clip.y || yy >= s_clip.y + s_clip.h) continue;
+    for (int i = 0; i < w; i++) {
+      int k = j * w + i;
+      int a = (k & 1) ? (g[k >> 1] & 15) : (g[k >> 1] >> 4);
+      if (!a) continue;
+      int xx = x + i;
+      if (xx < s_clip.x || xx >= s_clip.x + s_clip.w) continue;
+      g_fb[yy][xx] = a == 15 ? fg : mix(bg, fg, a, 15);
+    }
+  }
+}
+
+void text(const char *s, int x, int y, bool large, color_t fg, color_t bg) {
+  int cw = large ? FONT_LW : FONT_SW;
+  int cx = x;
+  while (*s) {
+    uint32_t cp, nx = 0;
+    s += utf8(s, &cp);
+    if (cp >= 0x300 && cp <= 0x36F) continue;  // marque isolée
+    if (*s) {
+      int k = utf8(s, &nx);
+      if (nx >= 0x300 && nx <= 0x36F) {
+        uint32_t c2 = compose(cp, nx);
+        if (c2) cp = c2;
+        s += k;
+      }
+    }
+    if (cx + cw > s_clip.x && cx < s_clip.x + s_clip.w) draw_glyph(cp, cx, y, large, fg, bg);
+    cx += cw;
+  }
 }
 
 void text_center(const char *s, int cx, int y, bool large, color_t fg, color_t bg) {
@@ -148,19 +258,41 @@ void status_bar(const char *title) {
   }
   sp[n] = 0;
   text_center(sp, SCR_W / 2, 2, false, C_INK, C_ACC);
+  // Batterie : contour, niveau (0 à 5) et éclair pendant la charge
+  int level;
+  bool charging;
+  plat_battery(&level, &charging);
+  int bx = SCR_W - 26, by = 4;
+  fill(bx, by, 18, 10, C_INK);
+  fill(bx + 1, by + 1, 16, 8, C_ACC);
+  fill(bx + 18, by + 3, 2, 4, C_INK);
+  int lw = level * 14 / 5;
+  if (lw > 0) fill(bx + 2, by + 2, lw, 6, level <= 1 && !charging ? C_CORAL : C_INK);
+  if (charging) {
+    fill(bx + 7, by + 2, 2, 3, C_WHITE);
+    fill(bx + 8, by + 4, 2, 2, C_WHITE);
+    fill(bx + 9, by + 5, 2, 3, C_WHITE);
+  }
 }
 
-eadk_event_t next_event(int timeout_ms) {
+/* Retour à l'écran d'accueil (touche maison) ou fin du programme
+ * (simulateur) depuis n'importe quel écran. */
+jmp_buf g_home_jmp;
+
+ev_t next_event(int timeout_ms) {
+  ui_flush();
   for (;;) {
     int32_t t = timeout_ms;
-    eadk_event_t e = eadk_event_get(&t);
-    if (e >= 216) {  // événements spéciaux (délai écoulé, etc.)
-      if (t <= 0) return EV_NONE;
+    ev_t e = plat_event(&t);
+    if (e == K_HOME) longjmp(g_home_jmp, 1);
+    if (e == K_TERMINATION) longjmp(g_home_jmp, 2);
+    if (e >= K_SPECIAL) {  // délai écoulé ou autre événement du système
+      if (timeout_ms >= 0 && t <= 0) return EV_NONE;
       continue;
     }
-    if (e == eadk_event_shift) { g_shift = !g_shift; return e; }
-    if (e == eadk_event_alpha) { g_alpha = !g_alpha; return e; }
-    if (e == eadk_event_alpha_lock) { g_alpha = 2; g_shift = 0; return e; }
+    if (e == K_SHIFT) { g_shift = !g_shift; return e; }
+    if (e == K_ALPHA) { g_alpha = !g_alpha; return e; }
+    if (e == K_ALPHA_LOCK) { g_alpha = 2; g_shift = 0; return e; }
     g_shift = 0;
     if (g_alpha == 1) g_alpha = 0;
     return e;
@@ -206,11 +338,11 @@ int menu(const char *title, const char *const *items, int n, int sel) {
     }
     if (top > 0) text_right("^", x + w - 6, y + 4, false, C_MUTED, C_WHITE);
     if (top + rows < n) text_right("v", x + w - 6, y + h - 16, false, C_MUTED, C_WHITE);
-    eadk_event_t e = next_event(-1);
-    if (e == eadk_event_up) sel = sel > 0 ? sel - 1 : n - 1;
-    else if (e == eadk_event_down) sel = sel < n - 1 ? sel + 1 : 0;
-    else if (e == eadk_event_ok || e == eadk_event_exe || e == eadk_event_right) return sel;
-    else if (e == eadk_event_back || e == eadk_event_left || e == eadk_event_toolbox) return -1;
+    ev_t e = next_event(-1);
+    if (e == K_UP) sel = sel > 0 ? sel - 1 : n - 1;
+    else if (e == K_DOWN) sel = sel < n - 1 ? sel + 1 : 0;
+    else if (e == K_OK || e == K_EXE || e == K_RIGHT) return sel;
+    else if (e == K_BACK || e == K_LEFT || e == K_TOOLBOX) return -1;
   }
 }
 

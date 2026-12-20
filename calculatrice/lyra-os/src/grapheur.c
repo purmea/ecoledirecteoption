@@ -1,4 +1,6 @@
 // Lyra pour NumWorks : application Grapheur (expressions, courbes, tableau de valeurs).
+#include "compat.h"
+#include "work.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +19,7 @@
 
 static char FS[FMAX][ED_MAX + 1];
 static node_t *FN[FMAX];
-static char FA[FMAX][3000];
+static char FA[FMAX][2048];
 static int fn = 0;
 static const char FNAME[FMAX] = {'f', 'g', 'h', 'p'};
 static const color_t FCOL[FMAX] = {C_CORAL, C_INDIGO, RGB(0x0d, 0x9c, 0x8c), RGB(0xd9, 0x93, 0x0f)};
@@ -60,7 +62,7 @@ static int py(double y) {
 }
 
 static void auto_zoom(void) {
-  static double vals[SCR_W];
+  double *vals = g_work.d;  // SCR_W valeurs
   double lo = INFINITY, hi = -INFINITY;
   for (int i = 0; i < fn; i++) {
     int n = 0;
@@ -101,7 +103,6 @@ static void ortho(void) {
 
 /* ---------- liste des expressions ---------- */
 
-static char ARENA_BUF[6000];
 
 static int list_top = 0;  // première ligne visible de la liste
 
@@ -124,7 +125,7 @@ static void draw_list(void) {
   for (int i = 0; i < rows; i++) {
     rh[i] = 32;
     if (i < fn) {
-      arena_t ar = {ARENA_BUF, sizeof(ARENA_BUF), 0};
+      arena_t ar = {g_work.c, WORK_SIZE, 0};
       bool small, ok;
       dnode_t *d = row_layout(i, &ar, &small, &ok);
       if (d->h + 10 > rh[i]) rh[i] = d->h + 10;
@@ -159,7 +160,7 @@ static void draw_list(void) {
     char name[8];
     snprintf(name, sizeof name, "%c(x)=", FNAME[i]);
     text(name, 28, cy - 9, true, FCOL[i], bg);
-    arena_t ar = {ARENA_BUF, sizeof(ARENA_BUF), 0};
+    arena_t ar = {g_work.c, WORK_SIZE, 0};
     bool small, ok;
     dnode_t *d = row_layout(i, &ar, &small, &ok);
     ui_clip(80, y, SCR_W - 90, rh[i] - 1);
@@ -181,13 +182,13 @@ static bool edit_function(int i) {
     fill(0, SCR_H - 34, SCR_W, 34, C_ACC_LL);
     fill(0, SCR_H - 34, SCR_W, 1, C_ACC);
     ed_draw(&ed, 6, SCR_H - 26, SCR_W - 12, prefix, on, C_ACC_LL);
-    eadk_event_t ev = next_event(500);
+    ev_t ev = next_event(500);
     if (ev == EV_NONE) { on = !on; continue; }
     on = true;
-    if (ev == eadk_event_back) return false;
-    if (ev == eadk_event_exe || ev == eadk_event_ok) {
+    if (ev == K_BACK) return false;
+    if (ev == K_EXE || ev == K_OK) {
       if (ed.len == 0) return false;
-      arena_t ar = {ARENA_BUF, sizeof(ARENA_BUF), 0};
+      arena_t ar = {g_work.c, WORK_SIZE, 0};
       if (!parse(ed.buf, &ar)) {
         toast("Erreur de syntaxe");
         continue;
@@ -198,7 +199,7 @@ static bool edit_function(int i) {
       need_auto = true;
       return true;
     }
-    if (ev == eadk_event_toolbox) {
+    if (ev == K_TOOLBOX) {
       static const char *const items[] = {"abs(x)", "root(x,n)", "floor(x)", "ceil(x)", "round(x,n)", "sinh(x)", "cosh(x)", "tanh(x)", "e"};
       static const char *const ins[] = {"abs(", "root(", "floor(", "ceil(", "round(", "sinh(", "cosh(", "tanh(", "e"};
       int c = menu("Outils", items, 9, 0);
@@ -341,13 +342,13 @@ static bool read_value(const char *title, const char *label, double *v) {
   char b[64];
   fmt_double(*v, b, 10);
   if (!prompt(title, label, b, sizeof b)) return false;
-  arena_t ar = {ARENA_BUF, sizeof(ARENA_BUF), 0};
+  arena_t ar = {g_work.c, WORK_SIZE, 0};
   node_t *n = parse(b, &ar);
   num_t r = eval_exact(n, nq(0, 1), g_settings.deg);
   double d = ntod(r);
   if (!n || r.k == NK_ERR || !isfinite(d)) {
     toast("Valeur incorrecte");
-    eadk_timing_msleep(900);
+    ui_sleep(900);
     return false;
   }
   *v = d;
@@ -380,7 +381,7 @@ static void window_menu(void) {
         *vals[sel] = old;
         draw_graph();
         toast("Il faut min < max");
-        eadk_timing_msleep(900);
+        ui_sleep(900);
       }
     }
   }
@@ -450,7 +451,7 @@ static void graph_menu(void) {
       } else {
         draw_graph();
         toast(c == 4 ? "Aucun ze" "\xcc\x81" "ro trouve" "\xcc\x81" : "Aucun extremum trouve" "\xcc\x81");
-        eadk_timing_msleep(1100);
+        ui_sleep(1100);
       }
       break;
     }
@@ -529,33 +530,33 @@ void app_grapheur(void) {
   on_tabs = fn == 0 ? false : on_tabs;
   draw_all();
   for (;;) {
-    eadk_event_t ev = next_event(-1);
-    if (ev == eadk_event_shift || ev == eadk_event_alpha || ev == eadk_event_alpha_lock) {
+    ev_t ev = next_event(-1);
+    if (ev == K_SHIFT || ev == K_ALPHA || ev == K_ALPHA_LOCK) {
       status_bar("GRAPHEUR");
       continue;
     }
     if (on_tabs) {
-      if (ev == eadk_event_left && tab > 0) tab--;
-      else if (ev == eadk_event_right && tab < 2) tab++;
-      else if (ev == eadk_event_down || ev == eadk_event_ok || ev == eadk_event_exe) on_tabs = false;
-      else if (ev == eadk_event_back) return;
+      if (ev == K_LEFT && tab > 0) tab--;
+      else if (ev == K_RIGHT && tab < 2) tab++;
+      else if (ev == K_DOWN || ev == K_OK || ev == K_EXE) on_tabs = false;
+      else if (ev == K_BACK) return;
       draw_all();
       continue;
     }
     if (tab == 0) {
       int rows = fn < FMAX ? fn + 1 : fn;
-      if (ev == eadk_event_up) {
+      if (ev == K_UP) {
         if (lsel > 0) lsel--;
         else on_tabs = true;
-      } else if (ev == eadk_event_down) {
+      } else if (ev == K_DOWN) {
         if (lsel < rows - 1) lsel++;
-      } else if (ev == eadk_event_ok || ev == eadk_event_exe) {
+      } else if (ev == K_OK || ev == K_EXE) {
         if (edit_function(lsel) && lsel == fn - 1 && fn < FMAX) lsel = fn;
-      } else if (ev == eadk_event_backspace || ev == eadk_event_clear) {
+      } else if (ev == K_BACKSPACE || ev == K_CLEAR) {
         if (lsel < fn) delete_function(lsel);
-      } else if (ev == eadk_event_back) {
+      } else if (ev == K_BACK) {
         on_tabs = true;
-      } else if (ev != eadk_event_left && ev != eadk_event_right && ev != eadk_event_toolbox && ev != eadk_event_var) {
+      } else if (ev != K_LEFT && ev != K_RIGHT && ev != K_TOOLBOX && ev != K_VAR) {
         // Une touche de saisie ouvre directement l'édition
         if (lsel <= fn && (lsel < fn || fn < FMAX)) {
           editor_t tmp;
@@ -585,25 +586,25 @@ void app_grapheur(void) {
     if (tab == 1) {
       double step = nice_step(xmax - xmin, 80);
       if (fn == 0) {
-        if (ev == eadk_event_up || ev == eadk_event_back) on_tabs = true;
+        if (ev == K_UP || ev == K_BACK) on_tabs = true;
         draw_all();
         continue;
       }
       switch (ev) {
-        case eadk_event_left: cx = round(cx / step) * step - step; note = NULL; follow_cursor(); break;
-        case eadk_event_right: cx = round(cx / step) * step + step; note = NULL; follow_cursor(); break;
-        case eadk_event_up:
+        case K_LEFT: cx = round(cx / step) * step - step; note = NULL; follow_cursor(); break;
+        case K_RIGHT: cx = round(cx / step) * step + step; note = NULL; follow_cursor(); break;
+        case K_UP:
           if (cf > 0) { cf--; follow_cursor(); }
           else on_tabs = true;
           note = NULL;
           break;
-        case eadk_event_down:
+        case K_DOWN:
           if (cf < fn - 1) { cf++; follow_cursor(); note = NULL; }
           break;
-        case eadk_event_plus: zoom(1 / 1.5); break;
-        case eadk_event_minus: zoom(1.5); break;
-        case eadk_event_ok: case eadk_event_exe: case eadk_event_toolbox: graph_menu(); break;
-        case eadk_event_back: tab = 0; break;
+        case K_PLUS: zoom(1 / 1.5); break;
+        case K_MINUS: zoom(1.5); break;
+        case K_OK: case K_EXE: case K_TOOLBOX: graph_menu(); break;
+        case K_BACK: tab = 0; break;
         default: break;
       }
       draw_all();
@@ -611,16 +612,16 @@ void app_grapheur(void) {
     }
     // Tableau
     switch (ev) {
-      case eadk_event_up:
+      case K_UP:
         if (trow > 0) trow--;
         else on_tabs = true;
         break;
-      case eadk_event_down:
+      case K_DOWN:
         if (trow < TROWS - 1) trow++;
         else tstart += tstep;
         break;
-      case eadk_event_ok: case eadk_event_exe: case eadk_event_toolbox: table_menu(); break;
-      case eadk_event_back: on_tabs = true; break;
+      case K_OK: case K_EXE: case K_TOOLBOX: table_menu(); break;
+      case K_BACK: on_tabs = true; break;
       default: break;
     }
     draw_all();

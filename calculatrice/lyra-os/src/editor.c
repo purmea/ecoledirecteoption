@@ -1,3 +1,4 @@
+#include "compat.h"
 #include "editor.h"
 
 #include <string.h>
@@ -53,32 +54,32 @@ static void backspace(editor_t *e) {
 }
 
 typedef struct {
-  eadk_event_t ev;
+  ev_t ev;
   const char *s;
 } keymap_t;
 
 static const keymap_t KEYS[] = {
-    {eadk_event_zero, "0"}, {eadk_event_one, "1"}, {eadk_event_two, "2"}, {eadk_event_three, "3"},
-    {eadk_event_four, "4"}, {eadk_event_five, "5"}, {eadk_event_six, "6"}, {eadk_event_seven, "7"},
-    {eadk_event_eight, "8"}, {eadk_event_nine, "9"}, {eadk_event_dot, "."},
-    {eadk_event_plus, "+"}, {eadk_event_minus, "-"}, {eadk_event_multiplication, "\xc3\x97"},
-    {eadk_event_division, "/"}, {eadk_event_left_parenthesis, "("}, {eadk_event_right_parenthesis, ")"},
-    {eadk_event_power, "^"}, {eadk_event_square, "^2"}, {eadk_event_sqrt, "\xe2\x88\x9a("},
-    {eadk_event_pi, "\xcf\x80"}, {eadk_event_exp, "e^("}, {eadk_event_ln, "ln("}, {eadk_event_log, "log("},
-    {eadk_event_sine, "sin("}, {eadk_event_cosine, "cos("}, {eadk_event_tangent, "tan("},
-    {eadk_event_arcsine, "asin("}, {eadk_event_arccosine, "acos("}, {eadk_event_arctangent, "atan("},
-    {eadk_event_ee, "\xe1\xb4\x87"}, {eadk_event_ans, "ans"}, {eadk_event_comma, ","},
-    {eadk_event_xnt, "x"}, {eadk_event_exclamation, "!"}, {eadk_event_space, " "},
-    {eadk_event_lower_a, "a"}, {eadk_event_lower_b, "b"}, {eadk_event_lower_c, "c"}, {eadk_event_lower_d, "d"},
-    {eadk_event_lower_e, "e"}, {eadk_event_lower_f, "f"}, {eadk_event_lower_g, "g"}, {eadk_event_lower_h, "h"},
-    {eadk_event_lower_i, "i"}, {eadk_event_lower_j, "j"}, {eadk_event_lower_k, "k"}, {eadk_event_lower_l, "l"},
-    {eadk_event_lower_m, "m"}, {eadk_event_lower_n, "n"}, {eadk_event_lower_o, "o"}, {eadk_event_lower_p, "p"},
-    {eadk_event_lower_q, "q"}, {eadk_event_lower_r, "r"}, {eadk_event_lower_s, "s"}, {eadk_event_lower_t, "t"},
-    {eadk_event_lower_u, "u"}, {eadk_event_lower_v, "v"}, {eadk_event_lower_w, "w"}, {eadk_event_lower_x, "x"},
-    {eadk_event_lower_y, "y"}, {eadk_event_lower_z, "z"},
+    {K_ZERO, "0"}, {K_ONE, "1"}, {K_TWO, "2"}, {K_THREE, "3"},
+    {K_FOUR, "4"}, {K_FIVE, "5"}, {K_SIX, "6"}, {K_SEVEN, "7"},
+    {K_EIGHT, "8"}, {K_NINE, "9"}, {K_DOT, "."},
+    {K_PLUS, "+"}, {K_MINUS, "-"}, {K_MULTIPLICATION, "\xc3\x97"},
+    {K_DIVISION, "/"}, {K_LEFT_PARENTHESIS, "("}, {K_RIGHT_PARENTHESIS, ")"},
+    {K_POWER, "^"}, {K_SQUARE, "^2"}, {K_SQRT, "\xe2\x88\x9a("},
+    {K_PI, "\xcf\x80"}, {K_EXP, "e^("}, {K_LN, "ln("}, {K_LOG, "log("},
+    {K_SINE, "sin("}, {K_COSINE, "cos("}, {K_TANGENT, "tan("},
+    {K_ARCSINE, "asin("}, {K_ARCCOSINE, "acos("}, {K_ARCTANGENT, "atan("},
+    {K_EE, "\xe1\xb4\x87"}, {K_ANS, "ans"}, {K_COMMA, ","},
+    {K_XNT, "x"}, {K_EXCLAMATION, "!"}, {K_SPACE, " "},
+    {K_LOWER_A, "a"}, {K_LOWER_B, "b"}, {K_LOWER_C, "c"}, {K_LOWER_D, "d"},
+    {K_LOWER_E, "e"}, {K_LOWER_F, "f"}, {K_LOWER_G, "g"}, {K_LOWER_H, "h"},
+    {K_LOWER_I, "i"}, {K_LOWER_J, "j"}, {K_LOWER_K, "k"}, {K_LOWER_L, "l"},
+    {K_LOWER_M, "m"}, {K_LOWER_N, "n"}, {K_LOWER_O, "o"}, {K_LOWER_P, "p"},
+    {K_LOWER_Q, "q"}, {K_LOWER_R, "r"}, {K_LOWER_S, "s"}, {K_LOWER_T, "t"},
+    {K_LOWER_U, "u"}, {K_LOWER_V, "v"}, {K_LOWER_W, "w"}, {K_LOWER_X, "x"},
+    {K_LOWER_Y, "y"}, {K_LOWER_Z, "z"},
 };
 
-bool ed_key(editor_t *e, eadk_event_t ev) {
+bool ed_key(editor_t *e, ev_t ev) {
   for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
     if (KEYS[i].ev == ev) {
       ed_insert(e, KEYS[i].s);
@@ -86,12 +87,12 @@ bool ed_key(editor_t *e, eadk_event_t ev) {
     }
   }
   switch (ev) {
-    case eadk_event_backspace: backspace(e); return true;
-    case eadk_event_clear: ed_clear(e); return true;
-    case eadk_event_left: e->cur = prev_pos(e, e->cur); return true;
-    case eadk_event_right: e->cur = next_pos(e, e->cur); return true;
-    case eadk_event_shift_left: e->cur = 0; return true;
-    case eadk_event_shift_right: e->cur = e->len; return true;
+    case K_BACKSPACE: backspace(e); return true;
+    case K_CLEAR: ed_clear(e); return true;
+    case K_LEFT: e->cur = prev_pos(e, e->cur); return true;
+    case K_RIGHT: e->cur = next_pos(e, e->cur); return true;
+    case K_SHIFT_LEFT: e->cur = 0; return true;
+    case K_SHIFT_RIGHT: e->cur = e->len; return true;
     default: return false;
   }
 }
@@ -142,15 +143,15 @@ bool prompt(const char *title, const char *label, char *out, int max) {
   for (;;) {
     fill(x + 8, y + 29, w - 16, 22, C_ACC_LL);
     ed_draw(&ed, x + 12, y + 31, w - 24, label, on, C_ACC_LL);
-    eadk_event_t ev = next_event(500);
+    ev_t ev = next_event(500);
     if (ev == EV_NONE) { on = !on; continue; }
     on = true;
-    if (ev == eadk_event_exe || ev == eadk_event_ok) {
+    if (ev == K_EXE || ev == K_OK) {
       strncpy(out, ed.buf, max - 1);
       out[max - 1] = 0;
       return true;
     }
-    if (ev == eadk_event_back) return false;
+    if (ev == K_BACK) return false;
     ed_key(&ed, ev);
   }
 }

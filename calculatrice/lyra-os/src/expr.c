@@ -1,3 +1,4 @@
+#include "compat.h"
 #include "expr.h"
 
 #include <math.h>

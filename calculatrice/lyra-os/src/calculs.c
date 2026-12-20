@@ -1,4 +1,6 @@
 // Lyra pour NumWorks : application Calculs (historique, résultats exacts et décimaux).
+#include "compat.h"
+#include "work.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -6,7 +8,7 @@
 #include "layout.h"
 #include "lyra.h"
 
-#define HMAX 30
+#define HMAX 24
 #define TOP SB_H
 #define INPUT_Y (SCR_H - 30)
 #define HIST_H (INPUT_Y - 1 - TOP)
@@ -24,11 +26,10 @@ static bool ans_set = false;
 static int sel = -1, part = 0;  // part 0 = résultat, 1 = saisie
 static int bottom = -1;         // entrée affichée tout en bas
 
-static char ARENA_BUF[12000];
 
 static void arena_reset(arena_t *a) {
-  a->buf = ARENA_BUF;
-  a->size = sizeof(ARENA_BUF);
+  a->buf = g_work.c;
+  a->size = WORK_SIZE;
   a->used = 0;
 }
 
@@ -192,26 +193,26 @@ void app_calculs(void) {
   bool caret = true;
   draw_all(caret);
   for (;;) {
-    eadk_event_t ev = next_event(500);
+    ev_t ev = next_event(500);
     if (ev == EV_NONE) {
       caret = !caret;
       if (sel < 0) draw_input(caret);
       continue;
     }
     caret = true;
-    if (ev == eadk_event_shift || ev == eadk_event_alpha || ev == eadk_event_alpha_lock) {
+    if (ev == K_SHIFT || ev == K_ALPHA || ev == K_ALPHA_LOCK) {
       status_bar("CALCULS");
       continue;
     }
     if (sel >= 0) {
-      if (ev == eadk_event_up) {
+      if (ev == K_UP) {
         if (part == 0) part = 1;
         else if (sel > 0) { sel--; part = 0; }
-      } else if (ev == eadk_event_down) {
+      } else if (ev == K_DOWN) {
         if (part == 1) part = 0;
         else if (sel < hn - 1) { sel++; part = 1; }
         else sel = -1;
-      } else if (ev == eadk_event_ok || ev == eadk_event_exe) {
+      } else if (ev == K_OK || ev == K_EXE) {
         if (part == 1) ed_insert(&ED, H[sel].in);
         else if (H[sel].res.k != NK_ERR) {
           char b[96];
@@ -219,15 +220,15 @@ void app_calculs(void) {
           ed_insert(&ED, b);
         }
         sel = -1;
-      } else if (ev == eadk_event_backspace) {
+      } else if (ev == K_BACKSPACE) {
         memmove(H + sel, H + sel + 1, sizeof(entry_t) * (hn - sel - 1));
         hn--;
         if (sel >= hn) sel = hn - 1;
         part = 0;
-      } else if (ev == eadk_event_clear) {
+      } else if (ev == K_CLEAR) {
         hn = 0;
         sel = -1;
-      } else if (ev == eadk_event_back) {
+      } else if (ev == K_BACK) {
         sel = -1;
       } else if (ed_key(&ED, ev)) {
         sel = -1;
@@ -236,8 +237,8 @@ void app_calculs(void) {
       continue;
     }
     switch (ev) {
-      case eadk_event_exe:
-      case eadk_event_ok:
+      case K_EXE:
+      case K_OK:
         if (ED.len == 0) {
           if (hn > 0 && compute(H[hn - 1].in)) draw_all(caret);
         } else if (compute(ED.buf)) {
@@ -245,25 +246,25 @@ void app_calculs(void) {
           draw_all(caret);
         }
         break;
-      case eadk_event_up:
+      case K_UP:
         if (hn > 0) {
           sel = hn - 1;
           part = 0;
           draw_all(caret);
         }
         break;
-      case eadk_event_back:
+      case K_BACK:
         return;
-      case eadk_event_clear:
+      case K_CLEAR:
         if (ED.len == 0) hn = 0;
         ed_clear(&ED);
         draw_all(caret);
         break;
-      case eadk_event_toolbox:
+      case K_TOOLBOX:
         toolbox();
         draw_all(caret);
         break;
-      case eadk_event_var:
+      case K_VAR:
         if (ans_set) ed_insert(&ED, "ans");
         draw_input(caret);
         break;
