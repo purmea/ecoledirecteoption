@@ -142,14 +142,11 @@ def python():
 
 
 def statistiques():
-    im, d = fond(CLAIR_2)
-    # trois barres de couleurs différentes, chacune avec un triangle plus sombre
-    for (x0, h), c, f in zip(((8, 16), (21.5, 30), (35, 21)),
-                             (BLEU, ORANGE, VERT),
-                             ((40, 74, 190), (205, 98, 10), (52, 140, 0))):
-        rect(d, x0, 46 - h, x0 + 13, 46, c)
-        d.polygon([(u(x0 + 13), u(46 - h)), (u(x0 + 13), u(46)), (u(x0), u(46))], fill=f)
-    rect(d, 6, 46, 50, 47.6, ARDOISE)
+    im, d = fond((120, 120, 120))
+    # trois barres blanches, chacune avec un triangle gris clair
+    for x0, h in ((8, 16), (21.5, 30), (35, 21)):
+        rect(d, x0, 46 - h, x0 + 13, 46, BLANC)
+        d.polygon([(u(x0 + 13), u(46 - h)), (u(x0 + 13), u(46)), (u(x0), u(46))], fill=CLAIR_2)
     return fin(im)
 
 
@@ -196,13 +193,13 @@ def regressions():
     im, d = fond(CLAIR, CLAIR_2, 14)
     trait(d, [(9, 8), (9, 47.5), (48, 47.5)], ARDOISE, 1.6)
     trait(d, [(15, 42), (45, 11)], ARDOISE, 1.6)
-    for x, y in ((19, 27), (41, 21), (32, 38)):
+    for x, y in ((19, 27), (41, 25), (32, 38)):
         disque(d, x, y, 3.6, JAUNE)
     return fin(im)
 
 
 def elements():
-    im, d = fond(ARDOISE)
+    im, d = fond((112, 112, 112))
     cx, cy = 28, 28
     couche = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     for ang in (0, 60, 120):
@@ -212,8 +209,8 @@ def elements():
         couche = Image.alpha_composite(couche, e.rotate(ang, resample=Image.BICUBIC, center=(u(cx), u(cy))))
     im = Image.alpha_composite(im, couche)
     d = ImageDraw.Draw(im)
-    disque(d, cx, cy, 4.2, ROUGE)
-    for ang, col in ((0, BLEU_C), (60, VERT), (120, JAUNE)):
+    disque(d, cx, cy, 4.2, JAUNE)
+    for ang, col in ((0, JAUNE), (60, JAUNE), (120, JAUNE)):
         a = math.radians(ang)
         # un électron sur chaque orbite
         ex, ey = 21 * math.cos(0.9), 8 * math.sin(0.9)

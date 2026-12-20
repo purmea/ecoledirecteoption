@@ -92,6 +92,7 @@ void ui_end_direct(void);  // retour à l'image de l'écran (à redessiner)
 int menu(const char *title, const char *const *items, int n, int sel);
 // Message bref en bas de l'écran
 void toast(const char *msg);
+int alert(const char *msg, const char *const *btns, int n, int sel);
 
 // Onglets en haut de l'écran
 void tabs(const char *const *names, int n, int sel, bool focused);

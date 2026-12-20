@@ -1037,9 +1037,9 @@ static void options(const char *name) {
     }
   } else if (c == 4) {
     const char *const yn[] = {"Supprimer", "Annuler"};
-    char q[48];
-    snprintf(q, sizeof q, "Supprimer %s.py ?", name);
-    if (menu(q, yn, 2, 1) == 0) {
+    char q[64];
+    snprintf(q, sizeof q, "Supprimer le script\n%s.py ?", name);
+    if (alert(q, yn, 2, 1) == 0) {
       plat_remove(name, "py");
       s_need_restart = true;
     }
@@ -1090,9 +1090,9 @@ void app_python(void) {
         options(name);
       } else if (e == K_BACKSPACE) {
         const char *const yn[] = {"Supprimer", "Annuler"};
-        char q[48];
-        snprintf(q, sizeof q, "Supprimer %s.py ?", name);
-        if (menu(q, yn, 2, 1) == 0) {
+        char q[64];
+        snprintf(q, sizeof q, "Supprimer le script\n%s.py ?", name);
+        if (alert(q, yn, 2, 1) == 0) {
           plat_remove(name, "py");
           s_need_restart = true;
         }

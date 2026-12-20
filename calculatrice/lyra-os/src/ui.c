@@ -453,6 +453,46 @@ void toast(const char *msg) {
   text(msg, x + 8, y + 4, false, C_WHITE, C_INK);
 }
 
+/* Message important : cadre noir, texte blanc, boutons côte à côte ;
+ * le bouton choisi est jaune et suit les flèches. Lignes séparées par \n. */
+int alert(const char *msg, const char *const *btns, int n, int sel) {
+  const char *ln[6];
+  int nl = 0, lens[6];
+  for (const char *p = msg; *p && nl < 6;) {
+    const char *q = strchr(p, '\n');
+    int k = q ? (int)(q - p) : (int)strlen(p);
+    ln[nl] = p;
+    lens[nl++] = k;
+    p += k + (q ? 1 : 0);
+  }
+  int w = SCR_W - 40, x = 20, bh = 26;
+  int h = 16 + nl * (FONT_LH + 2) + 12 + bh + 12;
+  int y = SB_H + (SCR_H - SB_H - h) / 2;
+  for (;;) {
+    fill_round(x, y, w, h, 8, C_INK);
+    char b[64];
+    for (int i = 0; i < nl; i++) {
+      int k = lens[i] < 63 ? lens[i] : 63;
+      memcpy(b, ln[i], k);
+      b[k] = 0;
+      text_center(b, SCR_W / 2, y + 16 + i * (FONT_LH + 2), true, C_WHITE, C_INK);
+    }
+    int by = y + h - 12 - bh, gap = 10, bw = (w - 24 - gap * (n - 1)) / n;
+    for (int i = 0; i < n; i++) {
+      int bx = x + 12 + i * (bw + gap);
+      bool on = i == sel;
+      color_t bg = on ? C_ACC : C_DARKG;
+      fill_round(bx, by, bw, bh, 5, bg);
+      text_center(btns[i], bx + bw / 2, by + (bh - FONT_SH) / 2, false, on ? C_INK : C_WHITE, bg);
+    }
+    ev_t e = next_event(-1);
+    if ((e == K_LEFT || e == K_UP) && sel > 0) sel--;
+    else if ((e == K_RIGHT || e == K_DOWN) && sel < n - 1) sel++;
+    else if (e == K_OK || e == K_EXE) return sel;
+    else if (e == K_BACK) return -1;
+  }
+}
+
 typedef struct {
   const char *title;
   const char *const *items;

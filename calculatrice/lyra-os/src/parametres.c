@@ -157,8 +157,8 @@ static void about(void) {
 
 // Efface toutes les données de Lyra (calculs, fonctions, listes, scripts…)
 static void reset_all(void) {
-  static const char *const items[2] = {"Annuler", "Tout effacer"};
-  if (menu("Toutes les donn" E_AIGU "es seront effac" E_AIGU "es", items, 2, 0) != 1) return;
+  static const char *const items[2] = {"Annuler", "Restaurer"};
+  if (alert("Toutes les donn" E_AIGU "es\nseront effac" E_AIGU "es.\nContinuer ?", items, 2, 0) != 1) return;
   static const char *const exts[2] = {"lyr", "py"};
   for (int k = 0; k < 2; k++) {
     char name[64];
