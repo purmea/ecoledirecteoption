@@ -2,7 +2,7 @@
  *
  * Une valeur est un nombre complexe exact (parties réelle et imaginaire en
  * num_t, avec une unité éventuelle), une liste ou une matrice de nombres
- * réels exacts. Quand le calcul exact n'est pas possible, on passe en
+ * complexes exacts (parties imaginaires gardées à part, seulement si besoin). Quand le calcul exact n'est pas possible, on passe en
  * décimal (complexes en double, intégrales et dérivées numériques). */
 #include "compat.h"
 #include "valeur.h"
@@ -26,7 +26,8 @@ typedef struct {
   cn_t z;            // V_NUM (en unités du Système international)
   int8_t dim[NDIM];  // unité de z
   int rows, cols;    // V_LIST : rows = 1
-  num_t *e;          // éléments (réels), ligne par ligne
+  num_t *e;          // éléments (parties réelles), ligne par ligne
+  num_t *ei;         // parties imaginaires (NULL : éléments tous réels)
 } val_t;
 
 vars_t *g_vars = NULL;
@@ -88,8 +89,30 @@ static val_t varr(vkind_t k, int rows, int cols) {
   if (!v.e) return verr(ERR_MEM);
   return v;
 }
-#define EL(m, i, j) ((m).e[(i) * (m).cols + (j)])
 static int count(const val_t *v) { return v->rows * v->cols; }
+
+static cn_t cn(num_t re, num_t im) { cn_t z = {re, im}; return z; }
+// Élément i (complexe)
+static cn_t GE(const val_t *v, int i) { return cn(v->e[i], v->ei ? v->ei[i] : Z0()); }
+// Range un élément ; les parties imaginaires ne sont créées qu'au besoin
+static bool SE(val_t *v, int i, cn_t z) {
+  v->e[i] = z.re;
+  bool im = z.im.k == NK_ERR || !zr(z.im);
+  if (im && !v->ei) {
+    v->ei = arena_alloc(A, sizeof(num_t) * count(v));
+    if (!v->ei) return false;
+    for (int k = 0; k < count(v); k++) v->ei[k] = Z0();
+  }
+  if (v->ei) v->ei[i] = im ? z.im : Z0();
+  return true;
+}
+static bool czr(cn_t z) { return zr(z.re) && zr(z.im); }
+static bool arr_real(const val_t *v) {
+  if (!v->ei) return true;
+  for (int i = 0; i < count(v); i++)
+    if (!zr(v->ei[i])) return false;
+  return true;
+}
 
 // Vérifie les éléments d'une liste ou d'une matrice
 static val_t vcheck(val_t v) {
@@ -97,13 +120,17 @@ static val_t vcheck(val_t v) {
   for (int i = 0; i < count(&v); i++) {
     v.e[i] = nfinish(v.e[i]);
     if (v.e[i].k == NK_ERR) return verr(v.e[i].err);
+    if (v.ei) {
+      v.ei[i] = nfinish(v.ei[i]);
+      if (v.ei[i].k == NK_ERR) return verr(v.ei[i].err);
+    }
   }
+  if (arr_real(&v)) v.ei = NULL;
   return v;
 }
 
 /* ---------- nombres complexes exacts ---------- */
 
-static cn_t cn(num_t re, num_t im) { cn_t z = {re, im}; return z; }
 static cn_t c_add(cn_t a, cn_t b) { return cn(nadd(a.re, b.re), nadd(a.im, b.im)); }
 static cn_t c_sub(cn_t a, cn_t b) { return cn(nsub(a.re, b.re), nsub(a.im, b.im)); }
 static cn_t c_mul(cn_t a, cn_t b) {
@@ -213,13 +240,20 @@ static num_t snap(double v) {
   return nd(v);
 }
 
-static num_t n_op(int op, num_t a, num_t b) {
+static NOINL val_t spow(val_t a, val_t b);
+
+static cn_t c_op(int op, cn_t a, cn_t b) {
   switch (op) {
-    case '+': return nadd(a, b);
-    case '-': return nsub(a, b);
-    case '*': return nmul(a, b);
-    case '/': return ndiv(a, b);
-    default: return npow(a, b);
+    case '+': return c_add(a, b);
+    case '-': return c_sub(a, b);
+    case '*': return c_mul(a, b);
+    case '/':
+      if (czr(b)) return cn(nerr(ERR_UNDEF), Z0());
+      return c_div(a, b);
+    default: {
+      val_t r = spow(vcx(a.re, a.im), vcx(b.re, b.im));
+      return r.k == V_ERR ? cn(nerr(r.err), Z0()) : r.z;
+    }
   }
 }
 
@@ -229,53 +263,62 @@ static NOINL val_t mat_mul(val_t a, val_t b) {
   if (r.k == V_ERR) return r;
   for (int i = 0; i < a.rows; i++)
     for (int j = 0; j < b.cols; j++) {
-      num_t s = Z0();
-      for (int k = 0; k < a.cols; k++) s = nadd(s, nmul(EL(a, i, k), EL(b, k, j)));
-      EL(r, i, j) = s;
+      cn_t s = cn(Z0(), Z0());
+      for (int k = 0; k < a.cols; k++) s = c_add(s, c_mul(GE(&a, i * a.cols + k), GE(&b, k * b.cols + j)));
+      if (!SE(&r, i * r.cols + j, s)) return verr(ERR_MEM);
     }
   return vcheck(r);
 }
 
 static NOINL val_t copy(val_t m) {
   val_t r = varr(m.k, m.rows, m.cols);
-  if (r.k != V_ERR) memcpy(r.e, m.e, sizeof(num_t) * count(&m));
+  if (r.k == V_ERR) return r;
+  memcpy(r.e, m.e, sizeof(num_t) * count(&m));
+  if (m.ei) {
+    r.ei = arena_alloc(A, sizeof(num_t) * count(&m));
+    if (!r.ei) return verr(ERR_MEM);
+    memcpy(r.ei, m.ei, sizeof(num_t) * count(&m));
+  }
   return r;
 }
 
 /* Échelonnement de Gauss (coefficients dominants égaux à 1).
  * full : forme échelonnée réduite ; det : déterminant (matrice carrée) */
-static NOINL val_t gauss(val_t m, bool full, num_t *det) {
+#define IJ(m, i, j) ((i) * (m).cols + (j))
+static NOINL val_t gauss(val_t m, bool full, cn_t *det) {
   val_t r = copy(m);
   if (r.k == V_ERR) return r;
-  num_t d = nq(1, 1);
+  cn_t d = cn(nq(1, 1), Z0());
   int row = 0;
   for (int c = 0; c < r.cols && row < r.rows; c++) {
     int p = -1;
     for (int i = row; i < r.rows; i++)
-      if (!zr(EL(r, i, c))) { p = i; break; }
-    if (p < 0) { d = Z0(); continue; }
+      if (!czr(GE(&r, IJ(r, i, c)))) { p = i; break; }
+    if (p < 0) { d = cn(Z0(), Z0()); continue; }
     if (p != row) {
       for (int j = 0; j < r.cols; j++) {
-        num_t t = EL(r, p, j);
-        EL(r, p, j) = EL(r, row, j);
-        EL(r, row, j) = t;
+        cn_t t = GE(&r, IJ(r, p, j));
+        if (!SE(&r, IJ(r, p, j), GE(&r, IJ(r, row, j))) || !SE(&r, IJ(r, row, j), t)) return verr(ERR_MEM);
       }
-      d = nneg(d);
+      d = cn(nneg(d.re), nneg(d.im));
     }
-    num_t pv = EL(r, row, c);
-    d = nmul(d, pv);
-    for (int j = 0; j < r.cols; j++) EL(r, row, j) = ndiv(EL(r, row, j), pv);
+    cn_t pv = GE(&r, IJ(r, row, c));
+    d = c_mul(d, pv);
+    for (int j = 0; j < r.cols; j++)
+      if (!SE(&r, IJ(r, row, j), c_div(GE(&r, IJ(r, row, j)), pv))) return verr(ERR_MEM);
     for (int i = full ? 0 : row + 1; i < r.rows; i++) {
-      if (i == row || zr(EL(r, i, c))) continue;
-      num_t f = EL(r, i, c);
+      cn_t f = GE(&r, IJ(r, i, c));
+      if (i == row || czr(f)) continue;
       for (int j = 0; j < r.cols; j++) {
-        EL(r, i, j) = nsub(EL(r, i, j), nmul(f, EL(r, row, j)));
-        if (zr(EL(r, i, j))) EL(r, i, j) = Z0();
+        cn_t t = c_sub(GE(&r, IJ(r, i, j)), c_mul(f, GE(&r, IJ(r, row, j))));
+        if (zr(t.re)) t.re = Z0();
+        if (zr(t.im)) t.im = Z0();
+        if (!SE(&r, IJ(r, i, j), t)) return verr(ERR_MEM);
       }
     }
     row++;
   }
-  if (row < r.rows) d = Z0();
+  if (row < r.rows) d = cn(Z0(), Z0());
   if (det) *det = d;
   return vcheck(r);
 }
@@ -287,18 +330,18 @@ static NOINL val_t mat_inv(val_t m) {
   if (g.k == V_ERR) return g;
   for (int i = 0; i < n; i++)
     for (int j = 0; j < n; j++) {
-      EL(g, i, j) = EL(m, i, j);
-      EL(g, i, n + j) = nq(i == j, 1);
+      if (!SE(&g, IJ(g, i, j), GE(&m, IJ(m, i, j)))) return verr(ERR_MEM);
+      g.e[IJ(g, i, n + j)] = nq(i == j, 1);
     }
-  num_t d;
-  g = gauss(g, true, &d);
+  g = gauss(g, true, NULL);
   if (g.k == V_ERR) return g;
   for (int i = 0; i < n; i++)
-    if (zr(EL(g, i, i))) return verr(ERR_UNDEF);
+    if (czr(GE(&g, IJ(g, i, i)))) return verr(ERR_UNDEF);
   val_t r = varr(V_MAT, n, n);
   if (r.k == V_ERR) return r;
   for (int i = 0; i < n; i++)
-    for (int j = 0; j < n; j++) EL(r, i, j) = EL(g, i, n + j);
+    for (int j = 0; j < n; j++)
+      if (!SE(&r, IJ(r, i, j), GE(&g, IJ(g, i, n + j)))) return verr(ERR_MEM);
   return r;
 }
 
@@ -312,7 +355,7 @@ static NOINL val_t identity(int n) {
 // Opération entre listes, matrices et nombres
 static NOINL val_t arr_op(int op, val_t a, val_t b) {
   bool sa = a.k == V_NUM, sb = b.k == V_NUM;
-  if ((sa && !plain(&a)) || (sb && !plain(&b))) return verr(nodim(&a) && nodim(&b) ? ERR_NONREAL : ERR_UNIT);
+  if ((sa && !nodim(&a)) || (sb && !nodim(&b))) return verr(ERR_UNIT);
   if (a.k == V_MAT && b.k == V_MAT) {
     if (op == '*') return mat_mul(a, b);
     if (op == '/') {
@@ -330,7 +373,8 @@ static NOINL val_t arr_op(int op, val_t a, val_t b) {
   const val_t *shape = sa ? &b : &a;
   val_t r = varr(shape->k, shape->rows, shape->cols);
   if (r.k == V_ERR) return r;
-  for (int i = 0; i < count(&r); i++) r.e[i] = n_op(op, sa ? a.z.re : a.e[i], sb ? b.z.re : b.e[i]);
+  for (int i = 0; i < count(&r); i++)
+    if (!SE(&r, i, c_op(op, sa ? a.z : GE(&a, i), sb ? b.z : GE(&b, i)))) return verr(ERR_MEM);
   return vcheck(r);
 }
 
@@ -391,10 +435,17 @@ static NOINL val_t vpow(const node_t *n, val_t a, val_t b) {
     return r;
   }
   if (a.k == V_LIST || b.k == V_LIST) return arr_op('^', a, b);
+  return spow(a, b);
+}
+
+// Puissance de deux nombres (exacte quand c'est possible)
+static NOINL val_t spow(val_t a, val_t b) {
+  int64_t k;
+  if (a.k != V_NUM || b.k != V_NUM) return verr(ERR_DIM);
   if (!nodim(&b)) return verr(ERR_UNIT);
   if (!nodim(&a)) {  // unité à une puissance entière
     if (!isreal(&b) || !nint(b.z.re, &k) || k < -9 || k > 9) return verr(ERR_UNIT);
-    val_t r = vpow(n, (val_t){.k = V_NUM, .z = a.z}, b);
+    val_t r = spow((val_t){.k = V_NUM, .z = a.z}, b);
     if (r.k != V_ERR)
       for (int i = 0; i < NDIM; i++) r.dim[i] = (int8_t)(a.dim[i] * k);
     return r;
@@ -427,7 +478,12 @@ static NOINL val_t vsqrt(val_t a) {
   if (a.k == V_ERR) return a;
   if (a.k == V_LIST) {
     val_t r = copy(a);
-    for (int i = 0; r.k != V_ERR && i < count(&r); i++) r.e[i] = nsqrt(r.e[i]);
+    for (int i = 0; r.k != V_ERR && i < count(&r); i++) {
+      cn_t z = GE(&a, i);
+      val_t t = vsqrt(vcx(z.re, z.im));
+      if (t.k == V_ERR) return t;
+      if (!SE(&r, i, t.z)) return verr(ERR_MEM);
+    }
     return vcheck(r);
   }
   if (a.k != V_NUM) return verr(ERR_DIM);
@@ -452,11 +508,13 @@ static NOINL val_t vsqrt(val_t a) {
 
 // Liste triée (valeurs croissantes)
 static NOINL val_t sorted(val_t l) {
+  if (!arr_real(&l)) return verr(ERR_NONREAL);
   val_t r = copy(l);
   if (r.k == V_ERR) return r;
   r.k = V_LIST;
   r.rows = 1;
   r.cols = count(&l);
+  r.ei = NULL;
   for (int i = 1; i < r.cols; i++) {
     num_t t = r.e[i];
     int j = i - 1;
@@ -466,15 +524,17 @@ static NOINL val_t sorted(val_t l) {
   return r;
 }
 
-static num_t list_sum(val_t l, bool prod) {
-  num_t s = nq(prod ? 1 : 0, 1);
-  for (int i = 0; i < count(&l); i++) s = prod ? nmul(s, l.e[i]) : nadd(s, l.e[i]);
+static cn_t list_sum(val_t l, bool prod) {
+  cn_t s = cn(nq(prod ? 1 : 0, 1), Z0());
+  for (int i = 0; i < count(&l); i++) s = prod ? c_mul(s, GE(&l, i)) : c_add(s, GE(&l, i));
   return s;
 }
+static val_t vz(cn_t z) { return vcx(z.re, z.im); }
 
 static num_t variance(val_t l) {
+  if (!arr_real(&l)) return nerr(ERR_NONREAL);
   int n = count(&l);
-  num_t m = ndiv(list_sum(l, false), nq(n, 1)), s = Z0();
+  num_t m = ndiv(list_sum(l, false).re, nq(n, 1)), s = Z0();
   for (int i = 0; i < n; i++) {
     num_t d = nsub(l.e[i], m);
     s = nadd(s, nmul(d, d));
@@ -485,7 +545,7 @@ static num_t variance(val_t l) {
 // Fonction de listes et de matrices
 static NOINL val_t list_fn(const node_t *n, val_t a) {
   if (a.k == V_ERR) return a;
-  num_t d;
+  cn_t d;
   switch (n->f) {
     case F_DIM:
       if (a.k == V_LIST) return vnum(nq(a.cols, 1));
@@ -509,25 +569,26 @@ static NOINL val_t list_fn(const node_t *n, val_t a) {
     switch (n->f) {
       case F_DET:
         if (a.rows != a.cols) return verr(ERR_DIM);
-        if (a.rows == 1) return vnum(a.e[0]);
-        if (a.rows == 2) return vnum(nsub(nmul(a.e[0], a.e[3]), nmul(a.e[1], a.e[2])));
+        if (a.rows == 1) return vz(GE(&a, 0));
+        if (a.rows == 2) return vz(c_sub(c_mul(GE(&a, 0), GE(&a, 3)), c_mul(GE(&a, 1), GE(&a, 2))));
         {
           val_t g = gauss(a, false, &d);
-          return g.k == V_ERR ? g : vnum(d);
+          return g.k == V_ERR ? g : vz(d);
         }
       case F_INV: return mat_inv(a);
       case F_TRANS: {
         val_t r = varr(V_MAT, a.cols, a.rows);
         if (r.k == V_ERR) return r;
         for (int i = 0; i < a.rows; i++)
-          for (int j = 0; j < a.cols; j++) EL(r, j, i) = EL(a, i, j);
+          for (int j = 0; j < a.cols; j++)
+            if (!SE(&r, IJ(r, j, i), GE(&a, IJ(a, i, j)))) return verr(ERR_MEM);
         return r;
       }
       case F_TRACE: {
         if (a.rows != a.cols) return verr(ERR_DIM);
-        num_t s = Z0();
-        for (int i = 0; i < a.rows; i++) s = nadd(s, EL(a, i, i));
-        return vnum(s);
+        cn_t s = cn(Z0(), Z0());
+        for (int i = 0; i < a.rows; i++) s = c_add(s, GE(&a, IJ(a, i, i)));
+        return vz(s);
       }
       case F_REF: return gauss(a, false, NULL);
       default: return gauss(a, true, NULL);
@@ -538,9 +599,9 @@ static NOINL val_t list_fn(const node_t *n, val_t a) {
   int c = count(&a);
   val_t s;
   switch (n->f) {
-    case F_SUM: return vnum(list_sum(a, false));
-    case F_PROD: return vnum(list_sum(a, true));
-    case F_MEAN: return vnum(ndiv(list_sum(a, false), nq(c, 1)));
+    case F_SUM: return vz(list_sum(a, false));
+    case F_PROD: return vz(list_sum(a, true));
+    case F_MEAN: return vz(c_div(list_sum(a, false), cn(nq(c, 1), Z0())));
     case F_VARIANCE: return vnum(variance(a));
     case F_STDDEV: return vnum(nsqrt(variance(a)));
     case F_SORT: return sorted(a);
@@ -652,8 +713,8 @@ static NOINL val_t ev_analysis(const node_t *n) {
       s_bind[s_nb - 1].x = nq(i + 1, 1);
       val_t t = ev(n->a);
       if (t.k == V_ERR) r = t;
-      else if (!plain(&t)) r = verr(ERR_DIM);
-      else r.e[i] = t.z.re;
+      else if (t.k != V_NUM || !nodim(&t)) r = verr(ERR_DIM);
+      else if (!SE(&r, i, t.z)) r = verr(ERR_MEM);
     }
     s_nb--;
     return r;
@@ -669,12 +730,12 @@ static NOINL val_t apply_fn(const node_t *n, const val_t *pa, const val_t *pb) {
   if (a.k == V_LIST && n->argc == 1) {  // fonction appliquée à chaque élément
     val_t r = copy(a);
     for (int i = 0; r.k != V_ERR && i < count(&r); i++) {
-      val_t t = scalar_fn(n, vnum(a.e[i]), b);
+      val_t t = scalar_fn(n, vz(GE(&a, i)), b);
       if (t.k == V_ERR) return t;
-      if (!isreal(&t)) return verr(ERR_NONREAL);
-      r.e[i] = t.z.re;
+      if (!nodim(&t)) return verr(ERR_UNIT);
+      if (!SE(&r, i, t.z)) return verr(ERR_MEM);
     }
-    return r;
+    return vcheck(r);
   }
   if (a.k != V_NUM || b.k != V_NUM) return verr(ERR_DIM);
   return scalar_fn(n, a, b);
@@ -706,8 +767,7 @@ static NOINL val_t ev_array(const node_t *n) {
       if (v.k == V_ERR) return v;
       if (v.k != V_NUM) return verr(ERR_DIM);
       if (!nodim(&v)) return verr(ERR_UNIT);
-      if (!isreal(&v)) return verr(ERR_NONREAL);
-      if (i < rows * cols) r.e[i++] = v.z.re;
+      if (i < rows * cols && !SE(&r, i++, v.z)) return verr(ERR_MEM);
     }
   return r;
 }
@@ -722,11 +782,21 @@ static NOINL val_t neg(val_t a) {
   return arr_op('*', vnum(nq(-1, 1)), a);
 }
 
+/* Suite d'additions (ou de multiplications) : calculée de gauche à droite
+ * sans descendre d'un niveau par terme (1+2+…+100 ne remplit pas la pile). */
 static NOINL val_t ev_bin(const node_t *n) {
   static const char OPS[] = {[N_ADD] = '+', [N_SUB] = '-', [N_MUL] = '*', [N_DIV] = '/'};
-  val_t a = ev(n->a);
-  if (a.k == V_ERR) return a;
-  return binop(OPS[n->t], a, ev(n->b));
+  bool add = n->t == N_ADD || n->t == N_SUB;
+  const node_t *chain[32];
+  int k = 0;
+  const node_t *p = n;
+  while (k < 32 && (add ? p->t == N_ADD || p->t == N_SUB : p->t == N_MUL || p->t == N_DIV)) {
+    chain[k++] = p;
+    p = p->a;
+  }
+  val_t acc = ev(p);
+  while (k-- > 0 && acc.k != V_ERR) acc = binop(OPS[chain[k]->t], acc, ev(chain[k]->b));
+  return acc;
 }
 
 static NOINL val_t ev_pow(const node_t *n) {
@@ -868,15 +938,13 @@ static void put_cx(sb_t *s, cn_t z, int mode) {
 }
 
 static void put_array(sb_t *s, const val_t *v, int mode) {
-  char t[48];
   bool mat = v->k == V_MAT;
   put(s, mat ? "[" : "{");
   for (int i = 0; i < v->rows; i++) {
     if (mat) put(s, "[");
     for (int j = 0; j < v->cols; j++) {
       if (j) put(s, ",");
-      ntext(EL(*v, i, j), mode, t, sizeof t);
-      put(s, t);
+      put_cx(s, GE(v, IJ(*v, i, j)), mode);
     }
     if (mat) put(s, "]");
   }
@@ -905,6 +973,22 @@ static void put_unit(sb_t *s, const int8_t *dim) {
 static void format(const val_t *v, const char *target, vres_t *r) {
   sb_t o = {r->out, 0, OUT_MAX, false}, d = {r->alt, 0, ALT_MAX, false}, f = {r->ans, 0, OUT_MAX, false};
   r->out[0] = r->alt[0] = r->ans[0] = 0;
+  char tb[24];
+  val_t sc;
+  if (v->k == V_NUM && !target && !nodim(v) && isreal(v)) {
+    // unité choisie automatiquement (1500 J → 1,5 kJ)
+    int u = unit_best(v->dim, ntod(v->z.re));
+    if (u >= 0) {
+      const unit_t *U = &UNITS[u];
+      sc = *v;
+      sc.z.re = nfinish(ndiv(v->z.re, U->d ? nq(U->n, U->d) : nd(U->f)));
+      if (sc.z.re.k != NK_ERR) {
+        snprintf(tb, sizeof tb, "_%s", U->name);
+        target = tb;
+        v = &sc;
+      }
+    }
+  }
   if (v->k == V_NUM && (target || !nodim(v))) {
     // grandeur avec une unité : écriture décimale
     char b[48];
@@ -935,7 +1019,12 @@ static void format(const val_t *v, const char *target, vres_t *r) {
     put_array(&o, v, M_EXACT);
     put_array(&d, v, M_DEC);
     put_array(&f, v, M_FULL);
-    for (int i = 0; i < count(v); i++) exact = exact && dec_exact(v->e[i]);
+    for (int i = 0; i < count(v); i++) {
+      cn_t z = GE(v, i);
+      exact = exact && dec_exact(z.re) && dec_exact(z.im);
+      if (!nzero(z.im)) r->cplx = true;
+    }
+    if (r->cplx && g_settings.complex == CPLX_EXP) exact = false;
   }
   if (o.over) {  // trop long en exact : écriture décimale
     if (d.over) { r->err = ERR_BIG; return; }

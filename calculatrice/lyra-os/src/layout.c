@@ -128,7 +128,7 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
   if (!n) return lay_text("?", ar);
   dnode_t *r, *a, *b;
   switch (n->t) {
-    case N_NUM: return lay_text(n->lit ? n->lit : "?", ar);
+    case N_NUM: return n->lit ? tcopy(n->lit, ar) : lay_text("?", ar);
     case N_PI: return lay_text("\xcf\x80", ar);
     case N_E: return lay_text("e", ar);
     case N_X: return lay_text(g_expr_seq ? "n" : "x", ar);

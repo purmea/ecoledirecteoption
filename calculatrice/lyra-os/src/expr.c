@@ -424,6 +424,8 @@ static node_t *power(parser_t *P) {
     lex(&P->L);
     return mk(P, N_POW, b, unary(P));
   }
+  // nombre suivi d'unités : ils vont ensemble (10_m/2_s = 5 m/s)
+  while (b && b->t != N_UNIT && P->L.t == T_UNIT) b = mk(P, N_MUL, b, power(P));
   return b;
 }
 

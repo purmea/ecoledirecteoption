@@ -23,6 +23,7 @@ extern const int UNIT_NCATS;
 // Indice de l'unité nommée (len octets), -1 si inconnue
 int unit_find(const char *name, int len);
 // Unité dont les dimensions sont exactement dim et le facteur 1 (N, J, W…), -1 sinon
+int unit_best(const int8_t *dim, double v);
 int unit_named_si(const int8_t *dim);
 
 #endif

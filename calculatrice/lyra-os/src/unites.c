@@ -74,6 +74,7 @@ const unit_t UNITS[] = {
     // énergie
     {"J", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 1, 1, 0, "joule"},
     {"kJ", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 1000, 1, 0, "kilojoule"},
+    {"MJ", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 1000000, 1, 0, "m" "\xc3\xa9" "gajoule"},
     {"Wh", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 3600, 1, 0, "wattheure"},
     {"kWh", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 3600000, 1, 0, "kilowattheure"},
     {"cal", C_ENERGY, D(2, 1, -2, 0, 0, 0, 0), 4184, 1000, 0, "calorie"},
@@ -109,4 +110,28 @@ int unit_named_si(const int8_t *dim) {
     if (!memcmp(u->dim, dim, NDIM)) return i;
   }
   return -1;
+}
+
+/* Unité d'affichage d'un résultat : parmi les unités métriques courantes de
+ * même dimension, la plus grande qui laisse une valeur d'au moins 1
+ * (1500 J → 1,5 kJ ; 0,002 m → 2 mm ; 7200 s → 2 h). -1 : aucune. */
+int unit_best(const int8_t *dim, double v) {
+  static const char *const OK[] = {
+      "m", "km", "mm", MU "m", "nm", "s", "ms", MU "s", "ns", "min", "h", "day",
+      "kg", "g", "mg", MU "g", "t", "A", "mA", "V", "mV", "kV", OHM, "k" OHM, "C", "F", MU "F",
+      "K", "mol", "mmol", "cd", "N", "kN", "J", "kJ", "MJ", "W", "kW", "MW", "Pa", "kPa",
+      "Hz", "kHz", "MHz", "GHz"};
+  if (v < 0) v = -v;
+  int best = -1, small = -1;
+  double fb = 0, fs = 0;
+  for (int k = 0; k < (int)(sizeof OK / sizeof OK[0]); k++) {
+    int i = unit_find(OK[k], (int)strlen(OK[k]));
+    if (i < 0 || memcmp(UNITS[i].dim, dim, NDIM)) continue;
+    const unit_t *u = &UNITS[i];
+    double f = u->d ? (double)u->n / (double)u->d : u->f;
+    if (f <= v * (1 + 1e-12) && f > fb) { best = i; fb = f; }
+    if (small < 0 || f < fs) { small = i; fs = f; }
+  }
+  if (v == 0) return unit_named_si(dim);
+  return best >= 0 ? best : small;
 }

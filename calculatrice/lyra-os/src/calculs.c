@@ -42,6 +42,8 @@ typedef struct {
 #define C_HALT RGB(0xf2, 0xf5, 0xfa)
 static int sel = -1, part = 0;  // part 0 = résultat, 1 = saisie
 static int bottom = -1;         // entrée affichée tout en bas
+static int hscroll = 0;         // décalage horizontal de la partie choisie
+#define AVAIL (SCR_W - 14)      // largeur utile d'une ligne
 
 
 static void arena_reset(arena_t *a) {
@@ -57,15 +59,27 @@ static void str_cat(char *b, size_t n, const char *t) {
   b[l] = 0;
 }
 
+/* Mise en page d'un texte de calcul. L'arbre du calcul est rangé en haut de
+ * la zone libre et oublié ensuite : seule la mise en page reste. Si la place
+ * manque, le texte est écrit en ligne. */
+static dnode_t s_dots = {D_TEXT, "\xe2\x80\xa6"};
 static dnode_t *lay_src(const char *src, arena_t *ar) {
   if (!g_settings.linear) {
-    node_t *n = parse(src, ar);
-    if (n) return lay_expr(n, ar);
+    size_t free = ar->size - ar->used, half = (free / 2) & ~(size_t)7;
+    arena_t tmp = {ar->buf + ar->used + half, free - half, 0};
+    size_t keep = ar->size, mark = ar->used;
+    ar->size = ar->used + half;
+    node_t *n = parse(src, &tmp);
+    dnode_t *d = n ? lay_expr(n, ar) : NULL;
+    bool full = ar->size - ar->used < 64;
+    ar->size = keep;
+    if (d && !full) return d;
+    ar->used = mark;
   }
-  char *c = arena_alloc(ar, strlen(src) + 1);
-  if (!c) return lay_text("?", ar);
-  strcpy(c, src);
-  return lay_text(c, ar);
+  size_t l = strlen(src) + 1;
+  char *c = arena_alloc(ar, l);
+  dnode_t *d = c ? lay_text(memcpy(c, src, l), ar) : NULL;
+  return d ? d : &s_dots;
 }
 
 typedef struct { dnode_t *in, *out, *out2; int hin, hout; } built_t;
@@ -79,13 +93,14 @@ static built_t build(int i, arena_t *ar) {
   b.out2 = NULL;
   if (e->err) {
     b.out = lay_text(err_text((err_t)e->err), ar);
+    if (!b.out) b.out = &s_dots;
   } else {
     b.out = lay_src(e->out, ar);
     if (e->alt[0]) {
       dnode_t *sign = lay_text(e->approx ? "\xe2\x89\x88 " : "= ", ar), *alt = lay_src(e->alt, ar);
       dnode_t *one = lay_row2(lay_row2(b.out, lay_text(" ", ar), ar), lay_row2(sign, alt, ar), ar);
-      lay_measure(one, false);
-      if (one->w <= SCR_W - 14) b.out = one;
+      if (one) lay_measure(one, false);
+      if (one && one->w <= SCR_W - 14) b.out = one;
       else b.out2 = lay_row2(sign, alt, ar);
     }
   }
@@ -98,6 +113,17 @@ static built_t build(int i, arena_t *ar) {
     b.hout += b.out2->h + 4;
   }
   return b;
+}
+
+// Dépassement (en points) de la partie choisie ; 0 si elle tient à l'écran
+static int sel_overflow(void) {
+  if (sel < 0) return 0;
+  arena_t ar;
+  arena_reset(&ar);
+  built_t b = build(sel, &ar);
+  int w = part ? b.in->w : b.out->w;
+  if (!part && b.out2 && b.out2->w > w) w = b.out2->w;
+  return w > AVAIL ? w - AVAIL : 0;
 }
 
 static void draw_history(void) {
@@ -131,19 +157,26 @@ static void draw_history(void) {
     color_t base = i % 2 ? C_HALT : C_WHITE;
     color_t bg = sOut ? C_HSEL : base;
     fill(0, y, SCR_W, b.hout, bg);
+    // trop large : début affiché, puis défilement avec les flèches
     int x = SCR_W - 8 - b.out->w;
-    if (x < 6) x = 6;
+    if (x < 6) x = 6 - (sOut ? hscroll : 0);
     lay_draw(b.out, x, y + 4, false, H[i].err ? C_CORAL : C_INK, bg);
     if (b.out2) {
       x = SCR_W - 8 - b.out2->w;
-      if (x < 6) x = 6;
+      if (x < 6) x = 6 - (sOut ? hscroll : 0);
       lay_draw(b.out2, x, y + 8 + b.out->h, false, C_INK, bg);
+    }
+    if (sOut && b.out->w > AVAIL) {  // repères de défilement
+      int cy = y + 4 + b.out->h / 2;
+      if (hscroll > 0)
+        for (int k = 0; k < 4; k++) fill(1 + k, cy - k, 1, 2 * k + 1, C_ACC);
+      if (hscroll < b.out->w - AVAIL) chevron_draw(SCR_W - 6, cy);
     }
     // Saisie (alignée à gauche)
     y -= b.hin;
     bg = sIn ? C_HSEL : base;
     fill(0, y, SCR_W, b.hin, bg);
-    lay_draw(b.in, 6, y + 4, false, C_INK, bg);
+    lay_draw(b.in, 6 - (sIn ? hscroll : 0), y + 4, false, C_INK, bg);
     y -= 1;
     fill(0, y, SCR_W, 1, C_HSEP);
     yb = y;
@@ -476,7 +509,13 @@ void app_calculs(void) {
       continue;
     }
     if (sel >= 0) {
-      if (ev == K_UP) {
+      int over = (ev == K_LEFT || ev == K_RIGHT) ? sel_overflow() : 0;
+      if (ev != K_LEFT && ev != K_RIGHT) hscroll = 0;
+      if (ev == K_RIGHT && hscroll < over) {
+        hscroll = hscroll + 60 < over ? hscroll + 60 : over;
+      } else if (ev == K_LEFT && hscroll > 0) {
+        hscroll = hscroll > 60 ? hscroll - 60 : 0;
+      } else if (ev == K_UP) {
         if (part == 0) part = 1;
         else if (sel > 0) { sel--; part = 0; }
       } else if (ev == K_DOWN) {
@@ -519,6 +558,7 @@ void app_calculs(void) {
         if (hn > 0) {
           sel = hn - 1;
           part = 0;
+          hscroll = 0;
           draw_all(caret);
         }
         break;
