@@ -10,6 +10,7 @@ typedef enum {
   N_NUM, N_PI, N_E, N_X, N_ANS,
   N_NEG, N_ADD, N_SUB, N_MUL, N_DIV, N_POW, N_FACT,
   N_FUNC, N_SQRT,
+  N_SEQ,  // terme d'une suite : argc = 0, 1, 2 pour u, v, w ; a = rang
 } ntype_t;
 
 typedef enum {
@@ -44,5 +45,9 @@ num_t eval_exact(const node_t *n, num_t ans, bool deg);
 // Calcul décimal rapide (pour les courbes), x = valeur de la variable
 double eval_d(const node_t *n, double x, double ans, bool deg);
 bool uses_x(const node_t *n);
+
+// Mode « suites » : la variable s'écrit n et u(…), v(…), w(…) désignent des termes.
+extern bool g_expr_seq;
+extern double (*g_seq_eval)(int which, double index);
 
 #endif

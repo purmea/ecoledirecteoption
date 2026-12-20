@@ -7,6 +7,7 @@
 #include "lyra.h"
 #include "plat.h"
 #include "res.h"
+#include "work.h"
 
 int g_shift = 0, g_alpha = 0;
 
@@ -15,7 +16,16 @@ int g_shift = 0, g_alpha = 0;
 #ifdef PLATFORM_DEVICE
 __attribute__((section(".bss.$poincare_pool"), used))
 #endif
-color_t g_fb[SCR_H][SCR_W];
+__attribute__((aligned(8))) color_t g_fb[SCR_H][SCR_W];
+
+/* Zone de dessin : l'image entière de l'écran, ou (mode direct) un petit
+ * rectangle dessiné puis envoyé aussitôt à l'afficheur. En mode direct sans
+ * rectangle (s_buf nul), chaque tracé est envoyé aussitôt : l'image de
+ * l'écran n'est pas utilisée et sa mémoire peut servir à autre chose. */
+static color_t *s_buf = &g_fb[0][0];
+static int s_bx = 0, s_by = 0, s_bw = SCR_W, s_bh = SCR_H;
+static bool s_direct = false;
+#define PX(x, y) s_buf[((y) - s_by) * s_bw + ((x) - s_bx)]
 
 // Zone modifiée depuis le dernier envoi (lignes d_y0 à d_y1 exclue)
 static int d_y0 = SCR_H, d_y1 = 0;
@@ -24,8 +34,53 @@ static inline void dirty(int y0, int y1) {
   if (y1 > d_y1) d_y1 = y1;
 }
 
+void ui_band(color_t *buf, int x, int y, int w, int h) {
+  s_buf = buf;
+  s_bx = x;
+  s_by = y;
+  s_bw = w;
+  s_bh = h;
+}
+
+void ui_begin_direct(void) {
+  s_direct = true;
+  ui_band(NULL, 0, 0, SCR_W, SCR_H);
+}
+
+void ui_band_push(void) {
+  if (!s_direct || !s_buf) return;
+  plat_push(s_bx, s_by, s_bw, s_bh, s_buf);
+  ui_band(NULL, 0, 0, SCR_W, SCR_H);
+}
+
+// Petit tampon pour les tracés envoyés aussitôt (mode direct sans rectangle)
+static color_t s_tmp[720];
+
+/* Zone dessinée d'un bloc. En mode direct sans rectangle, elle est dessinée
+ * par morceaux dans la mémoire de travail puis envoyée : pas de scintillement. */
+void ui_area(int x, int y, int w, int h, void (*draw)(void *), void *ctx) {
+  if (!s_direct || s_buf || w <= 0) {
+    draw(ctx);
+    return;
+  }
+  int rows = (int)(WORK_SIZE / sizeof(color_t)) / w;
+  for (int j = y; j < y + h; j += rows) {
+    ui_band((color_t *)g_work.c, x, j, w, y + h - j < rows ? y + h - j : rows);
+    draw(ctx);
+    ui_band_push();
+  }
+}
+
+void ui_end_direct(void) {
+  if (!s_direct) return;
+  s_direct = false;
+  ui_band(&g_fb[0][0], 0, 0, SCR_W, SCR_H);
+  d_y0 = 0;
+  d_y1 = SCR_H;
+}
+
 void ui_flush(void) {
-  if (d_y1 <= d_y0) return;
+  if (s_direct || d_y1 <= d_y0) return;
   plat_vblank();
   plat_push(0, d_y0, SCR_W, d_y1 - d_y0, &g_fb[d_y0][0]);
   d_y0 = SCR_H;
@@ -33,6 +88,7 @@ void ui_flush(void) {
 }
 
 void ui_refresh_screen(void) {
+  if (s_direct) return;
   d_y0 = 0;
   d_y1 = SCR_H;
   ui_flush();
@@ -54,16 +110,32 @@ void ui_clip(int x, int y, int w, int h) {
 }
 void ui_noclip(void) { s_clip = (rect_t){0, 0, SCR_W, SCR_H}; }
 
+static inline bool visible(int x, int y) {
+  return x >= s_clip.x && x < s_clip.x + s_clip.w && y >= s_clip.y && y < s_clip.y + s_clip.h &&
+         x >= s_bx && x < s_bx + s_bw && y >= s_by && y < s_by + s_bh;
+}
+
 void fill(int x, int y, int w, int h, color_t c) {
   int x1 = x + w, y1 = y + h;
   if (x < s_clip.x) x = s_clip.x;
   if (y < s_clip.y) y = s_clip.y;
   if (x1 > s_clip.x + s_clip.w) x1 = s_clip.x + s_clip.w;
   if (y1 > s_clip.y + s_clip.h) y1 = s_clip.y + s_clip.h;
+  if (x < s_bx) x = s_bx;
+  if (y < s_by) y = s_by;
+  if (x1 > s_bx + s_bw) x1 = s_bx + s_bw;
+  if (y1 > s_by + s_bh) y1 = s_by + s_bh;
   if (x1 <= x || y1 <= y) return;
+  if (!s_buf) {
+    int w = x1 - x, rows = (int)(sizeof s_tmp / sizeof s_tmp[0]) / w;
+    if (rows > y1 - y) rows = y1 - y;
+    for (int i = 0; i < w * rows; i++) s_tmp[i] = c;
+    for (int j = y; j < y1; j += rows) plat_push(x, j, w, y1 - j < rows ? y1 - j : rows, s_tmp);
+    return;
+  }
   dirty(y, y1);
   for (int j = y; j < y1; j++) {
-    color_t *row = &g_fb[j][x];
+    color_t *row = &PX(x, j);
     for (int i = x; i < x1; i++) *row++ = c;
   }
 }
@@ -77,15 +149,31 @@ static inline color_t mix(color_t a, color_t b, int t, int tmax) {
 }
 
 void blit(int x, int y, int w, int h, const uint16_t *px, const uint8_t *alpha) {
+  if (!s_buf) {
+    // par bandes : lecture de l'écran, tracé, envoi
+    int rows = (int)(sizeof s_tmp / sizeof s_tmp[0]) / (w > 0 ? w : 1);
+    if (rows < 1 || w > SCR_W) return;
+    for (int j = 0; j < h; j += rows) {
+      int bh = h - j < rows ? h - j : rows, by = y + j, bx = x, bw = w;
+      if (bx < 0) { bw += bx; bx = 0; }
+      if (bx + bw > SCR_W) bw = SCR_W - bx;
+      if (by < 0 || by + bh > SCR_H || bw <= 0) continue;
+      plat_pull(bx, by, bw, bh, s_tmp);
+      ui_band(s_tmp, bx, by, bw, bh);
+      blit(x, y, w, h, px, alpha);
+      plat_push(bx, by, bw, bh, s_tmp);
+      ui_band(NULL, 0, 0, SCR_W, SCR_H);
+    }
+    return;
+  }
   for (int j = 0; j < h; j++) {
     int yy = y + j;
-    if (yy < s_clip.y || yy >= s_clip.y + s_clip.h) continue;
     for (int i = 0; i < w; i++) {
       int xx = x + i;
-      if (xx < s_clip.x || xx >= s_clip.x + s_clip.w) continue;
+      if (!visible(xx, yy)) continue;
       int a = alpha ? alpha[j * w + i] : 255;
       if (a == 0) continue;
-      g_fb[yy][xx] = a == 255 ? px[j * w + i] : mix(g_fb[yy][xx], px[j * w + i], a, 255);
+      PX(xx, yy) = a == 255 ? px[j * w + i] : mix(PX(xx, yy), px[j * w + i], a, 255);
     }
     dirty(yy, yy + 1);
   }
@@ -189,19 +277,30 @@ static const uint8_t *glyph(uint32_t cp, bool large) {
 
 static void draw_glyph(uint32_t cp, int x, int y, bool large, color_t fg, color_t bg) {
   int w = large ? FONT_LW : FONT_SW, h = large ? FONT_LH : FONT_SH;
+  if (!s_buf) {
+    // le caractère est tracé dans un petit tampon puis envoyé
+    int x0 = x > s_clip.x ? x : s_clip.x, y0 = y > s_clip.y ? y : s_clip.y;
+    int x1 = x + w < s_clip.x + s_clip.w ? x + w : s_clip.x + s_clip.w;
+    int y1 = y + h < s_clip.y + s_clip.h ? y + h : s_clip.y + s_clip.h;
+    if (x1 <= x0 || y1 <= y0) return;
+    ui_band(s_tmp, x0, y0, x1 - x0, y1 - y0);
+    draw_glyph(cp, x, y, large, fg, bg);
+    plat_push(x0, y0, x1 - x0, y1 - y0, s_tmp);
+    ui_band(NULL, 0, 0, SCR_W, SCR_H);
+    return;
+  }
   fill(x, y, w, h, bg);
   const uint8_t *g = glyph(cp, large);
   if (!g) g = glyph('?', large);
   for (int j = 0; j < h; j++) {
     int yy = y + j;
-    if (yy < s_clip.y || yy >= s_clip.y + s_clip.h) continue;
     for (int i = 0; i < w; i++) {
       int k = j * w + i;
       int a = (k & 1) ? (g[k >> 1] & 15) : (g[k >> 1] >> 4);
       if (!a) continue;
       int xx = x + i;
-      if (xx < s_clip.x || xx >= s_clip.x + s_clip.w) continue;
-      g_fb[yy][xx] = a == 15 ? fg : mix(bg, fg, a, 15);
+      if (!visible(xx, yy)) continue;
+      PX(xx, yy) = a == 15 ? fg : mix(bg, fg, a, 15);
     }
   }
 }
@@ -306,42 +405,54 @@ void toast(const char *msg) {
   text(msg, x + 8, y + 4, false, C_WHITE, C_INK);
 }
 
+typedef struct {
+  const char *title;
+  const char *const *items;
+  int n, sel, top, rows, x, y, w, h;
+} menu_t;
+
+static void menu_draw(void *ctx) {
+  const menu_t *m = ctx;
+  const int rowh = 22;
+  fill(m->x + 2, m->y + 2, m->w - 4, m->h - 6, C_WHITE);
+  text(m->title, m->x + 10, m->y + 4, false, C_ACC_D, C_WHITE);
+  fill(m->x, m->y + 21, m->w, 1, C_LINE);
+  for (int r = 0; r < m->rows; r++) {
+    int i = m->top + r, ry = m->y + 22 + r * rowh;
+    color_t bg = i == m->sel ? C_ACC_L : C_WHITE;
+    fill(m->x + 2, ry, m->w - 4, rowh, bg);
+    if (i == m->sel) fill(m->x + 2, ry, 3, rowh, C_ACC);
+    text(m->items[i], m->x + 12, ry + 4, false, C_INK, bg);
+  }
+  if (m->top > 0) text_right("^", m->x + m->w - 6, m->y + 4, false, C_MUTED, C_WHITE);
+  if (m->top + m->rows < m->n) text_right("v", m->x + m->w - 6, m->y + m->h - 16, false, C_MUTED, C_WHITE);
+}
+
 int menu(const char *title, const char *const *items, int n, int sel) {
   const int rowh = 22, maxrows = 8;
-  int rows = n < maxrows ? n : maxrows;
-  int w = 220;
+  menu_t m = {title, items, n, sel, 0, n < maxrows ? n : maxrows, 0, 0, 220, 0};
   for (int i = 0; i < n; i++) {
     int iw = text_w(items[i], false) + 24;
-    if (iw > w) w = iw;
+    if (iw > m.w) m.w = iw;
   }
-  if (w > SCR_W - 16) w = SCR_W - 16;
-  int h = 22 + rows * rowh + 4;
-  int x = (SCR_W - w) / 2, y = SB_H + (SCR_H - SB_H - h) / 2;
-  int top = 0;
-  bool frame = true;
+  int tw = text_w(title, false) + 40;
+  if (tw > m.w) m.w = tw;
+  if (m.w > SCR_W - 16) m.w = SCR_W - 16;
+  m.h = 22 + m.rows * rowh + 4;
+  m.x = (SCR_W - m.w) / 2;
+  m.y = SB_H + (SCR_H - SB_H - m.h) / 2;
+  fill_round(m.x - 1, m.y - 1, m.w + 2, m.h + 2, 7, C_AXIS);
+  fill_round(m.x, m.y, m.w, m.h, 6, C_WHITE);
+  fill(m.x, m.y + 21, m.w, 1, C_LINE);
   for (;;) {
-    if (sel < top) top = sel;
-    if (sel >= top + rows) top = sel - rows + 1;
-    if (frame) {
-      fill_round(x - 1, y - 1, w + 2, h + 2, 7, C_AXIS);
-      frame = false;
-    }
-    fill_round(x, y, w, h, 6, C_WHITE);
-    text(title, x + 10, y + 4, false, C_ACC_D, C_WHITE);
-    fill(x, y + 21, w, 1, C_LINE);
-    for (int r = 0; r < rows; r++) {
-      int i = top + r, ry = y + 22 + r * rowh;
-      color_t bg = i == sel ? C_ACC_L : C_WHITE;
-      fill(x + 2, ry, w - 4, rowh, bg);
-      if (i == sel) fill(x + 2, ry, 3, rowh, C_ACC);
-      text(items[i], x + 12, ry + 4, false, C_INK, bg);
-    }
-    if (top > 0) text_right("^", x + w - 6, y + 4, false, C_MUTED, C_WHITE);
-    if (top + rows < n) text_right("v", x + w - 6, y + h - 16, false, C_MUTED, C_WHITE);
+    if (m.sel < m.top) m.top = m.sel;
+    if (m.sel >= m.top + m.rows) m.top = m.sel - m.rows + 1;
+    // les lignes seules sont redessinées (coins arrondis gardés)
+    ui_area(m.x + 2, m.y + 2, m.w - 4, m.h - 6, menu_draw, &m);
     ev_t e = next_event(-1);
-    if (e == K_UP) sel = sel > 0 ? sel - 1 : n - 1;
-    else if (e == K_DOWN) sel = sel < n - 1 ? sel + 1 : 0;
-    else if (e == K_OK || e == K_EXE || e == K_RIGHT) return sel;
+    if (e == K_UP) m.sel = m.sel > 0 ? m.sel - 1 : n - 1;
+    else if (e == K_DOWN) m.sel = m.sel < n - 1 ? m.sel + 1 : 0;
+    else if (e == K_OK || e == K_EXE || e == K_RIGHT) return m.sel;
     else if (e == K_BACK || e == K_LEFT || e == K_TOOLBOX) return -1;
   }
 }

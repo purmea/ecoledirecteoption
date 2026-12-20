@@ -2,3 +2,5 @@ sortie/
 *.dfu
 *.nwa
 *.nwb
+python/micropython_embed/
+python/build-embed/

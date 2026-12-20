@@ -15,6 +15,8 @@ set -euo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 EPS="${EPSILON_DIR:-$HOME/numworks/epsilon}"
 COMMIT=ea4d93bac83ccdf2ab7bc562e994408f3be11d60   # branche version-26 (26.1.0)
+MPY="${MICROPYTHON_DIR:-$HOME/micropython}"
+MPY_COMMIT=0fd6c573ea815774668bbb16b8e197c8822368b2   # MicroPython v1.29.0 (licence MIT)
 SORTIE="$ICI/sortie"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 
@@ -38,14 +40,29 @@ if [ "$(git -C "$EPS" rev-parse HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
 fi
 VERSION="$(sed -n 's/^APP_VERSION := //p' "$EPS/epsilon/Makefile")"
 
-# 2. Outils Python d'Epsilon (environnement isolé)
+# 2. MicroPython (application Python de Lyra) : sources du cœur à une version fixe,
+#    préparées dans python/micropython_embed (non suivi par git)
+if [ ! -d "$MPY/.git" ]; then
+  echo "Téléchargement de MicroPython dans $MPY"
+  mkdir -p "$MPY"
+  git -C "$MPY" init -q
+  git -C "$MPY" remote add origin https://github.com/micropython/micropython
+fi
+if [ "$(git -C "$MPY" rev-parse HEAD 2>/dev/null || true)" != "$MPY_COMMIT" ]; then
+  git -C "$MPY" fetch -q --depth 1 origin "$MPY_COMMIT"
+  git -C "$MPY" checkout -q "$MPY_COMMIT"
+fi
+make -s -C "$ICI/python" -f lyra_embed.mk MICROPYTHON_TOP="$MPY" >/dev/null
+python3 "$ICI/outils/generer_pylib.py" >/dev/null
+
+# 3. Outils Python d'Epsilon (environnement isolé)
 if [ ! -x "$EPS/.venv/bin/python3" ]; then
   python3 -m venv "$EPS/.venv"
   "$EPS/.venv/bin/pip3" install -q setuptools lz4 parse pyelftools pypng pyyaml rich stringcase
 fi
 [ -e "$EPS/epsilon/.venv" ] || ln -s ../.venv "$EPS/epsilon/.venv"
 
-# 3. Lyra branché comme module (sans toucher aux applications d'Epsilon)
+# 4. Lyra branché comme module (sans toucher aux applications d'Epsilon)
 ln -sfn "$ICI" "$EPS/epsilon/lyra"
 grep -q 'import_module,lyra,lyra' "$EPS/epsilon/Makefile" ||
   sed -i 's/^\$(call import_module,apps,apps)$/&\n$(call import_module,lyra,lyra)/' "$EPS/epsilon/Makefile"
@@ -77,7 +94,7 @@ $(call create_goal,lyra, \
 )
 FIN
 
-# 4. Compilation
+# 5. Compilation
 mkdir -p "$SORTIE"
 cd "$EPS/epsilon"
 if [ "${1:-}" != appareil ]; then

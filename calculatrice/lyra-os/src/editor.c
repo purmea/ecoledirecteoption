@@ -1,5 +1,6 @@
 #include "compat.h"
 #include "editor.h"
+#include "expr.h"
 
 #include <string.h>
 
@@ -69,7 +70,7 @@ static const keymap_t KEYS[] = {
     {K_SINE, "sin("}, {K_COSINE, "cos("}, {K_TANGENT, "tan("},
     {K_ARCSINE, "asin("}, {K_ARCCOSINE, "acos("}, {K_ARCTANGENT, "atan("},
     {K_EE, "\xe1\xb4\x87"}, {K_ANS, "ans"}, {K_COMMA, ","},
-    {K_XNT, "x"}, {K_EXCLAMATION, "!"}, {K_SPACE, " "},
+    {K_XNT, "x"}, {K_EXCLAMATION, "!"}, {K_SPACE, " "}, {K_EQUAL, "="},
     {K_LOWER_A, "a"}, {K_LOWER_B, "b"}, {K_LOWER_C, "c"}, {K_LOWER_D, "d"},
     {K_LOWER_E, "e"}, {K_LOWER_F, "f"}, {K_LOWER_G, "g"}, {K_LOWER_H, "h"},
     {K_LOWER_I, "i"}, {K_LOWER_J, "j"}, {K_LOWER_K, "k"}, {K_LOWER_L, "l"},
@@ -80,6 +81,10 @@ static const keymap_t KEYS[] = {
 };
 
 bool ed_key(editor_t *e, ev_t ev) {
+  if (ev == K_XNT && g_expr_seq) {  // dans Suites, la variable est n
+    ed_insert(e, "n");
+    return true;
+  }
   for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
     if (KEYS[i].ev == ev) {
       ed_insert(e, KEYS[i].s);

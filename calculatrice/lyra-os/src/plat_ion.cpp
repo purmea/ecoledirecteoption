@@ -4,8 +4,10 @@
 #include <ion/battery.h>
 #include <ion/display.h>
 #include <ion/events.h>
+#include <ion/keyboard.h>
 #include <ion/power.h>
 #include <ion/timing.h>
+#include <ion/storage/file_system.h>
 #include <ion/usb.h>
 
 extern "C" {
@@ -114,6 +116,10 @@ extern "C" int plat_event(int32_t *timeout_ms) {
   }
 }
 
+extern "C" void plat_pull(int x, int y, int w, int h, uint16_t *pixels) {
+  Ion::Display::pullRect(KDRect(x, y, w, h), reinterpret_cast<KDColor *>(pixels));
+}
+
 extern "C" void plat_push(int x, int y, int w, int h, const uint16_t *pixels) {
   Ion::Display::pushRect(KDRect(x, y, w, h), reinterpret_cast<const KDColor *>(pixels));
 }
@@ -132,6 +138,70 @@ extern "C" void plat_battery(int *level, bool *charging) {
 extern "C" void plat_set_brightness(int level) {
   g_settings.brightness = level;
   applyBrightness();
+}
+
+/* ---------- stockage ---------- */
+
+namespace {
+Ion::Storage::FileSystem *fs() { return Ion::Storage::FileSystem::sharedFileSystem.get(); }
+Ion::Storage::Record find(const char *name, const char *ext) {
+  return fs()->recordBaseNamedWithExtension(name, ext);
+}
+}  // namespace
+
+extern "C" int plat_load(const char *name, const char *ext, void *buf, int max) {
+  Ion::Storage::Record r = find(name, ext);
+  if (r.isNull()) return -1;
+  Ion::Storage::Record::Data d = r.value();
+  int n = static_cast<int>(d.size);
+  if (n > max) n = max;
+  memcpy(buf, d.buffer, n);
+  return n;
+}
+
+extern "C" bool plat_save(const char *name, const char *ext, const void *buf, int size) {
+  Ion::Storage::Record r = find(name, ext);
+  if (!r.isNull()) {
+    return r.setValue({buf, static_cast<size_t>(size)}) == Ion::Storage::Record::ErrorStatus::None;
+  }
+  return fs()->createRecordWithExtension(name, ext, buf, size) == Ion::Storage::Record::ErrorStatus::None;
+}
+
+extern "C" const char *plat_record(const char *name, const char *ext, int *size) {
+  Ion::Storage::Record r = find(name, ext);
+  if (r.isNull()) return nullptr;
+  Ion::Storage::Record::Data d = r.value();
+  *size = static_cast<int>(d.size);
+  return static_cast<const char *>(d.buffer);
+}
+
+extern "C" int plat_count(const char *ext) { return fs()->numberOfRecordsWithExtension(ext); }
+
+extern "C" bool plat_name_at(const char *ext, int i, char *base, int max) {
+  Ion::Storage::Record r = fs()->recordWithExtensionAtIndex(ext, i);
+  if (r.isNull()) return false;
+  r.nameWithoutExtension(base, max);
+  return true;
+}
+
+extern "C" bool plat_remove(const char *name, const char *ext) {
+  Ion::Storage::Record r = find(name, ext);
+  if (r.isNull()) return false;
+  r.destroy();
+  return true;
+}
+
+extern "C" bool plat_rename(const char *old_name, const char *ext, const char *new_name) {
+  Ion::Storage::Record r = find(old_name, ext);
+  if (r.isNull() || !find(new_name, ext).isNull()) return false;
+  return Ion::Storage::Record::SetBaseNameWithExtension(&r, new_name, ext) ==
+         Ion::Storage::Record::ErrorStatus::None;
+}
+
+extern "C" int plat_free_space(void) { return static_cast<int>(fs()->availableSize()); }
+
+extern "C" bool plat_key_down(int key) {
+  return Ion::Keyboard::scan().keyDown(static_cast<Ion::Keyboard::Key>(key));
 }
 
 void ion_main(int argc, const char *const argv[]) {

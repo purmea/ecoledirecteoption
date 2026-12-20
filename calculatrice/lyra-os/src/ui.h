@@ -37,6 +37,7 @@ typedef uint16_t color_t;
 #define E_GRAVE "\xc3\xa8"
 #define E_MAJ_AIGU "\xc3\x89"
 #define A_GRAVE "\xc3\xa0"
+#define E_ACIRC "\xc3\xaa"
 
 #define FONT_LW 10
 #define FONT_LH 18
@@ -70,6 +71,16 @@ ev_t next_event(int timeout_ms);
 void ui_flush(void);          // envoie à l'afficheur ce qui a changé
 void ui_refresh_screen(void); // renvoie tout l'écran (après une mise en veille)
 void ui_sleep(int ms);        // affiche puis attend
+
+/* Mode direct (quand l'image de l'écran sert à autre chose, par exemple au
+ * Python) : on dessine dans un petit rectangle `buf` puis on l'envoie. */
+extern color_t g_fb[SCR_H][SCR_W];
+void ui_begin_direct(void);
+void ui_band(color_t *buf, int x, int y, int w, int h);
+void ui_band_push(void);
+// Dessine une zone d'un bloc (en mode direct : par morceaux, sans scintillement)
+void ui_area(int x, int y, int w, int h, void (*draw)(void *), void *ctx);
+void ui_end_direct(void);  // retour à l'image de l'écran (à redessiner)
 
 // Menu déroulant bloquant : renvoie l'indice choisi ou -1
 int menu(const char *title, const char *const *items, int n, int sel);

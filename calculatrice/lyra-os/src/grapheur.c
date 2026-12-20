@@ -17,29 +17,44 @@
 #define GY1 (SCR_H - BANNER_H)  // bas de la zone de tracé
 #define GH (GY1 - GY0)
 
-static char FS[FMAX][ED_MAX + 1];
+// État gardé quand on quitte l'application (dans g_app) ; les arbres des
+// expressions sont refaits à l'ouverture dans la zone libre qui suit.
+typedef struct {
+  char fs[FMAX][ED_MAX + 1];
+  int fn;
+  double xmin, xmax, ymin, ymax, cx, tstart, tstep;
+  bool need_auto, on_tabs;
+  int cf, tab, lsel, trow;
+} graph_state_t;
+#define GS ((graph_state_t *)g_app.c)
+#define FS (GS->fs)
+#define fn (GS->fn)
+#define FA_SIZE 2048
+#define FA(i) (APP_FREE(sizeof(graph_state_t)) + (i) * FA_SIZE)
 static node_t *FN[FMAX];
-static char FA[FMAX][2048];
-static int fn = 0;
 static const char FNAME[FMAX] = {'f', 'g', 'h', 'p'};
 static const color_t FCOL[FMAX] = {C_CORAL, C_INDIGO, RGB(0x0d, 0x9c, 0x8c), RGB(0xd9, 0x93, 0x0f)};
 
-static double xmin = -10, xmax = 10, ymin = -6, ymax = 6;
-static bool need_auto = true;
-static double cx = 0;
-static int cf = 0;
+#define xmin (GS->xmin)
+#define xmax (GS->xmax)
+#define ymin (GS->ymin)
+#define ymax (GS->ymax)
+#define need_auto (GS->need_auto)
+#define cx (GS->cx)
+#define cf (GS->cf)
 static const char *note = NULL;
 
-static int tab = 0;
-static bool on_tabs = false;
-static int lsel = 0;  // ligne choisie dans la liste des expressions
-static double tstart = 0, tstep = 1;
-static int trow = 0;
+#define tab (GS->tab)
+#define on_tabs (GS->on_tabs)
+#define lsel (GS->lsel)  // ligne choisie dans la liste des expressions
+#define tstart (GS->tstart)
+#define tstep (GS->tstep)
+#define trow (GS->trow)
 
 static const char *const TABS[] = {"Expressions", "Graphique", "Tableau"};
 
 static void compile(int i) {
-  arena_t ar = {FA[i], sizeof(FA[i]), 0};
+  arena_t ar = {FA(i), FA_SIZE, 0};
   FN[i] = parse(FS[i], &ar);
 }
 
@@ -485,7 +500,7 @@ static void draw_table(void) {
       int sig = 7;
       do {
         if (isfinite(v)) fmt_double(fabs(v) < 1e-12 ? 0 : v, b, sig);
-        else strcpy(b, "undef");
+        else strcpy(b, "non d" E_AIGU "f.");
         sig--;
       } while (text_w(b, false) > cw - 6 && sig > 2);
       text_right(b, cw * (c + 1) - 4, y + 4, false, C_INK, bg);
@@ -527,6 +542,15 @@ static void draw_all(void) {
 }
 
 void app_grapheur(void) {
+  _Static_assert(sizeof(graph_state_t) + 8 + FMAX * FA_SIZE <= APP_SIZE, "g_app trop petit");
+  if (!app_load("grapheur", sizeof(graph_state_t))) {
+    xmin = -10; xmax = 10; ymin = -6; ymax = 6;
+    tstart = 0; tstep = 1;
+    need_auto = true;
+  }
+  for (int i = 0; i < FMAX; i++) FN[i] = NULL;
+  for (int i = 0; i < fn; i++) compile(i);
+  note = NULL;
   on_tabs = fn == 0 ? false : on_tabs;
   draw_all();
   for (;;) {

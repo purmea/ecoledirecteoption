@@ -12,21 +12,31 @@ appuie sur le bouton RESET.
 
 ## Ce qui marche
 
-| Application   | État |
-|---------------|------|
+| Application   | Ce qu'elle fait |
+|---------------|-----------------|
 | Calculs       | résultats exacts (fractions, racines, multiples de π) et valeur décimale, affichage en 2D, historique, boîte à outils, `ans` |
 | Grapheur      | 4 fonctions ; onglets Expressions / Graphique / Tableau ; curseur, zoom, zoom automatique, repère orthonormé, fenêtre, aller à x, zéros, extremums ; tableau de valeurs |
+| Python        | MicroPython 1.29 ; liste des scripts (créer, renommer, supprimer, importation automatique), éditeur avec couleurs et retrait automatique, boîte à outils par thèmes, console avec historique ; modules `math`, `cmath`, `random`, `kandinsky` (dessin), `turtle`, `matplotlib.pyplot`, `ion` (clavier), `time` ; la touche retour interrompt un programme |
+| Statistiques  | 3 séries (valeurs, effectifs) ; histogramme, boîte à moustaches, tableau des statistiques (moyenne, écart type, quartiles, médiane…) |
+| Probabilités  | lois binomiale, normale, Student, khi deux, Fisher, Poisson, géométrique, hypergéométrique, exponentielle, uniforme ; P(X ≤ a), P(X ≥ a), P(a ≤ X ≤ b) avec la courbe |
+| Inférence     | tests de significativité et intervalles de confiance : une ou deux proportions, une ou deux moyennes (t), une moyenne (z), adéquation du khi deux |
+| Équations     | systèmes à 2 ou 3 inconnues, polynômes de degré 2 et 3 (solutions exactes et discriminant), équation f(x) = g(x) sur un intervalle |
+| Suites        | u, v, w : explicites ou récurrentes d'ordre 1 ou 2 ; graphique (points), tableau, somme des termes |
+| Régressions   | 3 séries ; nuage de points ; modèles affine, proportionnel, polynômes de degré 2 à 4, logarithmique, exponentiel, puissance, logistique, trigonométrique ; coefficients et r² |
+| Éléments      | tableau périodique des 118 éléments (familles en couleur), fiche de chaque élément, recherche par nom, symbole ou numéro |
+| Finance       | intérêts simples et composés (N, I%, PV, Pmt, FV, P/Y, C/Y) : calcule l'inconnue choisie |
 | Paramètres    | unité d'angle, format du résultat, luminosité, à propos |
-| Python, Statistiques, Probabilités, Inférence, Équations, Suites, Régressions, Éléments, Finance | présentes sur l'écran d'accueil, écran « arrive dans une prochaine version » |
 
 Le reste du système : écran d'accueil 4 × 3, barre d'état avec batterie (et charge),
 touche Maison pour revenir à l'accueil, touche On/Off pour éteindre, baisse de la
 luminosité après 45 s et mise en veille après 5 min sans touche (pas quand la calculatrice
 est branchée). L'écran est dessiné en mémoire puis envoyé d'un seul coup, sans effet de
-balayage.
+balayage. Pendant que Python tourne, sa mémoire prend la place de cette image : l'écran est
+alors dessiné par petits rectangles, toujours sans balayage.
 
-Limites actuelles : l'historique, les fonctions et les réglages ne sont pas encore gardés
-après une extinction complète ou un RESET.
+Les données (historique, fonctions, séries, suites, scripts, réglages) sont gardées dans
+la mémoire de stockage de la calculatrice, comme pour le système officiel ; un RESET ou une
+nouvelle installation les efface.
 
 ## Installer
 
@@ -85,9 +95,19 @@ d'Epsilon choisie dans `construire.sh` (variable `COMMIT`).
 ## Organisation
 
 - `src/` : le système. `main.c` (accueil), `calculs.c`, `grapheur.c`, `parametres.c`,
-  `expr.c` / `num.c` (analyse et calcul exact), `layout.c` (affichage 2D), `editor.c`,
-  `ui.c` (image en mémoire, texte, barre d'état), `plat_ion.cpp` (clavier, écran,
-  batterie, veille).
+  `app_*.c` (les autres applications), `expr.c` / `num.c` (analyse et calcul exact),
+  `layout.c` (affichage 2D), `editor.c`, `widgets.c` (listes, tableaux, repères),
+  `proba.c` (lois de probabilité), `work.c` (mémoire des applications), `ui.c` (image en
+  mémoire, texte, barre d'état, menus), `plat_ion.cpp` (clavier, écran, batterie, veille,
+  stockage).
+- `python/` : l'adaptation de MicroPython à Lyra (`lyra_port.c`, `mpconfigport.h`), les
+  modules `kandinsky`, `ion` et `time` (`mod_lyra.c`) et les modules écrits en Python
+  (`lib/turtle.py`, `lib/matplotlib/pyplot.py`, rangés dans `lyra_pylib.c` par
+  `outils/generer_pylib.py`). `construire.sh` télécharge MicroPython à une version fixe dans
+  `$MICROPYTHON_DIR` (par défaut `~/micropython`) et prépare ses sources dans
+  `python/micropython_embed/` (ignoré par git).
+- `src/res_elements.c` : données des éléments, générées par `outils/generer_elements.py`
+  à partir du paquet Python `mendeleev` (noms français écrits dans le script).
 - `src/res_font.c`, `src/res_icons.c` : générés par `outils/generer_ressources.py` à partir
   de la police et de `ressources/icones/`.
 - `outils/faire_installeur.py` : fabrique la page d'installation.
@@ -99,5 +119,9 @@ d'Epsilon choisie dans `construire.sh` (variable `COMMIT`).
   License 1.1 (`ressources/LICENCE-JetBrainsMono.txt`). Quelques caractères viennent de
   DejaVu Sans Mono (`ressources/LICENCE-DejaVu.txt`).
 - Icônes : dessins originaux de Lyra.
+- MicroPython : © 2013-2025 Damien P. George et contributeurs, licence MIT ; téléchargé par
+  `construire.sh`, sa licence est copiée dans `python/micropython_embed/LICENSE`.
+- Données des éléments : paquet `mendeleev` (licence MIT), mis en forme par
+  `outils/generer_elements.py`.
 - La couche matérielle Ion vient du dépôt numworks/epsilon ; elle n'est pas copiée ici,
   `construire.sh` la télécharge. NumWorks est une marque de NumWorks SAS.

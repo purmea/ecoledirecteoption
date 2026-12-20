@@ -71,6 +71,7 @@ void app_parametres(void) {
       } else {
         about();
       }
+      plat_save("reglages", "lyr", &g_settings, sizeof g_settings);
     }
     draw(sel);
   }

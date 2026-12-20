@@ -27,7 +27,10 @@ void *arena_alloc(arena_t *ar, size_t n) {
 
 /* ---------- analyse lexicale ---------- */
 
-typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_OP, T_ERR } ttype_t;
+typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_SEQ, T_OP, T_ERR } ttype_t;
+
+bool g_expr_seq = false;
+double (*g_seq_eval)(int which, double index) = NULL;
 
 typedef struct {
   const char *s;
@@ -90,6 +93,12 @@ static void lex(lexer_t *L) {
         L->pos += strlen(WORDS[k].name);
         return;
       }
+    }
+    if (g_expr_seq && (*p == 'n' || *p == 'u' || *p == 'v' || *p == 'w')) {
+      L->t = *p == 'n' ? T_X : T_SEQ;
+      L->op = *p == 'n' ? 0 : *p - 'u';
+      L->pos++;
+      return;
     }
     L->t = T_ERR;
     return;
@@ -176,7 +185,7 @@ static node_t *unary(parser_t *P);
 
 static bool starts_primary(parser_t *P) {
   ttype_t t = P->L.t;
-  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS || is_op(P, '(');
+  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS || t == T_SEQ || is_op(P, '(');
 }
 
 static node_t *postfix(parser_t *P);
@@ -201,6 +210,18 @@ static node_t *primary(parser_t *P) {
     case T_E: lex(L); return mk(P, N_E, NULL, NULL);
     case T_X: lex(L); return mk(P, N_X, NULL, NULL);
     case T_ANS: lex(L); return mk(P, N_ANS, NULL, NULL);
+    case T_SEQ: {
+      int which = L->op;
+      lex(L);
+      if (!is_op(P, '(')) { P->bad = true; return NULL; }
+      lex(L);
+      n = mk(P, N_SEQ, expr(P), NULL);
+      if (!n) return NULL;
+      n->argc = which;
+      if (is_op(P, ')')) lex(L);
+      else if (L->t != T_END) P->bad = true;
+      return n;
+    }
     case T_SQRT:
       lex(L);
       return mk(P, N_SQRT, postfix(P), NULL);
@@ -297,7 +318,7 @@ static node_t *expr(parser_t *P) {
 static bool complete(const node_t *n) {
   if (!n) return false;
   switch (n->t) {
-    case N_NEG: case N_FACT: case N_SQRT: return complete(n->a);
+    case N_NEG: case N_FACT: case N_SQRT: case N_SEQ: return complete(n->a);
     case N_ADD: case N_SUB: case N_MUL: case N_DIV: case N_POW: return complete(n->a) && complete(n->b);
     case N_FUNC: return complete(n->a) && (n->argc < 2 || complete(n->b));
     default: return true;
@@ -511,6 +532,11 @@ num_t eval_exact(const node_t *n, num_t ans, bool deg) {
     case N_E: return nd(M_E);
     case N_X: return nerr(ERR_X);
     case N_ANS: return ans;
+    case N_SEQ:
+      if (!g_seq_eval) return nerr(ERR_SYNTAX);
+      a = eval_exact(n->a, ans, deg);
+      if (a.k == NK_ERR) return a;
+      return nd(g_seq_eval(n->argc, ntod(a)));
     case N_NEG: return nneg(eval_exact(n->a, ans, deg));
     case N_SQRT: return nsqrt(eval_exact(n->a, ans, deg));
     case N_FACT: return nfact(eval_exact(n->a, ans, deg));
@@ -555,6 +581,7 @@ double eval_d(const node_t *n, double x, double ans, bool deg) {
     case N_E: return M_E;
     case N_X: return x;
     case N_ANS: return ans;
+    case N_SEQ: return g_seq_eval ? g_seq_eval(n->argc, a) : NAN;
     case N_NEG: return -a;
     case N_ADD: return a + b;
     case N_SUB: return a - b;

@@ -18,11 +18,20 @@ typedef struct {
   num_t res;
 } entry_t;
 
-static entry_t H[HMAX];
-static int hn = 0;
-static editor_t ED;
-static num_t ANS;
-static bool ans_set = false;
+// État gardé quand on quitte l'application (dans g_app)
+typedef struct {
+  entry_t h[HMAX];
+  int hn;
+  editor_t ed;
+  num_t ans;
+  bool ans_set;
+} calc_state_t;
+#define CS ((calc_state_t *)g_app.c)
+#define H (CS->h)
+#define hn (CS->hn)
+#define ED (CS->ed)
+#define ANS (CS->ans)
+#define ans_set (CS->ans_set)
 static int sel = -1, part = 0;  // part 0 = résultat, 1 = saisie
 static int bottom = -1;         // entrée affichée tout en bas
 
@@ -190,6 +199,11 @@ static void toolbox(void) {
 }
 
 void app_calculs(void) {
+  _Static_assert(sizeof(calc_state_t) <= APP_SIZE, "g_app trop petit");
+  app_load("calculs", sizeof(calc_state_t));
+  sel = -1;
+  part = 0;
+  bottom = -1;
   bool caret = true;
   draw_all(caret);
   for (;;) {

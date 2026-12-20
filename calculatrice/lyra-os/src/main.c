@@ -6,6 +6,7 @@
 #include "plat.h"
 #include "res.h"
 #include "ui.h"
+#include "work.h"
 
 settings_t g_settings = {false, false, 4};
 extern jmp_buf g_home_jmp;
@@ -18,15 +19,15 @@ typedef struct {
 static const app_t APPS[12] = {
     {"Calculs", app_calculs},
     {"Grapheur", app_grapheur},
-    {"Python", 0},
-    {"Statistiques", 0},
-    {"Probabilit\xc3\xa9s", 0},
-    {"Inf\xc3\xa9rence", 0},
-    {"\xc3\x89quations", 0},
-    {"Suites", 0},
-    {"R\xc3\xa9gressions", 0},
-    {"\xc3\x89l\xc3\xa9ments", 0},
-    {"Finance", 0},
+    {"Python", app_python},
+    {"Statistiques", app_stats},
+    {"Probabilit\xc3\xa9s", app_probas},
+    {"Inf\xc3\xa9rence", app_inference},
+    {"\xc3\x89quations", app_equations},
+    {"Suites", app_suites},
+    {"R\xc3\xa9gressions", app_regressions},
+    {"\xc3\x89l\xc3\xa9ments", app_elements},
+    {"Finance", app_finance},
     {"Param\xc3\xa8tres", app_parametres},
 };
 #define NAPPS 12
@@ -99,8 +100,22 @@ void app_bientot(const char *name) {
 
 void lyra_main(void) {
   static int sel = 0;
+  static bool started = false;
+  if (!started) {
+    started = true;
+    settings_t s;
+    if (plat_load("reglages", "lyr", &s, sizeof s) == sizeof s) {
+      g_settings = s;
+      plat_set_brightness(s.brightness);
+    }
+  }
   // Touche maison : on revient ici depuis n'importe quel écran
-  if (setjmp(g_home_jmp) == 2) return;  // fin demandée (simulateur)
+  if (setjmp(g_home_jmp) == 2) {  // fin demandée (simulateur)
+    app_leave();
+    return;
+  }
+  app_leave();
+  ui_end_direct();
   ui_noclip();
   for (;;) {
     draw_home(sel);
@@ -112,6 +127,8 @@ void lyra_main(void) {
     else if (e == K_OK || e == K_EXE) {
       if (APPS[sel].run) APPS[sel].run();
       else app_bientot(APPS[sel].name);
+      app_leave();
+      ui_end_direct();
       ui_noclip();
     }
   }

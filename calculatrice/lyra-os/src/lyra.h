@@ -16,6 +16,15 @@ extern settings_t g_settings;
 void app_calculs(void);
 void app_grapheur(void);
 void app_parametres(void);
+void app_python(void);
+void app_stats(void);
+void app_probas(void);
+void app_inference(void);
+void app_equations(void);
+void app_suites(void);
+void app_regressions(void);
+void app_elements(void);
+void app_finance(void);
 void app_bientot(const char *name);  // application pas encore disponible
 
 #endif

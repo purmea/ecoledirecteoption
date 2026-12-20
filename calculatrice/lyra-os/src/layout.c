@@ -59,7 +59,7 @@ static int prec(const node_t *n) {
 static bool implicit_ok(const node_t *a, const node_t *b) {
   if (a->t != N_NUM) return false;
   switch (b->t) {
-    case N_PI: case N_E: case N_X: case N_ANS: case N_FUNC: case N_SQRT: return true;
+    case N_PI: case N_E: case N_X: case N_ANS: case N_FUNC: case N_SQRT: case N_SEQ: return true;
     case N_POW: return b->a->t != N_NUM;
     default: return false;
   }
@@ -72,7 +72,7 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
     case N_NUM: return lay_text(n->lit ? n->lit : "?", ar);
     case N_PI: return lay_text("\xcf\x80", ar);
     case N_E: return lay_text("e", ar);
-    case N_X: return lay_text("x", ar);
+    case N_X: return lay_text(g_expr_seq ? "n" : "x", ar);
     case N_ANS: return lay_text("ans", ar);
     case N_NEG:
       a = lay_expr(n->a, ar);
@@ -122,6 +122,13 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
       }
       add(r, paren(ar, a));
       return r;
+    case N_SEQ: {
+      static const char *const SN[] = {"u", "v", "w"};
+      r = row(ar);
+      add(r, lay_text(SN[n->argc % 3], ar));
+      add(r, paren(ar, lay_expr(n->a, ar)));
+      return r;
+    }
   }
   return lay_text("?", ar);
 }
