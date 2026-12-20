@@ -4,8 +4,6 @@
 #include "plat.h"
 #include "ui.h"
 
-#define LYRA_VERSION "1.1"
-
 enum {
   R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_LED, R_SLEEP, R_ACCESS, R_PYFONT,
   R_LANG, R_COUNTRY, R_ABOUT, R_RESET, NROWS
@@ -81,6 +79,43 @@ static void draw(int sel, int top) {
   fill(SCR_W - 4, LIST_Y + (h - bh) * top / (NROWS - VISIBLE), 2, bh, C_MUTED);
 }
 
+#define PAGE_Y (SB_H + 26)
+#define PAGE_VISIBLE 7
+
+/* Rubrique ouverte en pleine page : liste des choix, le choix actuel est
+ * coché. Renvoie le choix, ou -1 avec retour. */
+static int page(const char *title, const char *const *items, int n, int cur) {
+  int sel = cur >= 0 && cur < n ? cur : 0, top = 0;
+  for (;;) {
+    if (sel < top) top = sel;
+    if (sel >= top + PAGE_VISIBLE) top = sel - PAGE_VISIBLE + 1;
+    status_bar("PARAM" E_MAJ_GRAVE "TRES");
+    fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
+    text(title, 12, SB_H + 6, false, C_MUTED, C_BG2);
+    int vis = n < PAGE_VISIBLE ? n : PAGE_VISIBLE, y = PAGE_Y;
+    fill(6, y - 1, SCR_W - 12, vis * ROW_H + 1, C_LINE);
+    for (int k = 0; k < vis; k++, y += ROW_H) {
+      int i = top + k;
+      bool s = i == sel;
+      color_t bg = s ? C_ACC_L : C_WHITE;
+      fill(7, y, SCR_W - 14, ROW_H - 1, bg);
+      if (s) fill(7, y, 3, ROW_H - 1, C_ACC);
+      text(items[i], 16, y + 6, false, C_INK, bg);
+      if (i == cur) text("\xe2\x9c\x93", SCR_W - 24, y + 6, false, C_ACC_D, bg);
+    }
+    if (n > PAGE_VISIBLE) {
+      int h = vis * ROW_H, bh = h * PAGE_VISIBLE / n;
+      fill(SCR_W - 4, PAGE_Y, 2, h, C_LINE);
+      fill(SCR_W - 4, PAGE_Y + (h - bh) * top / (n - PAGE_VISIBLE), 2, bh, C_MUTED);
+    }
+    ev_t e = next_event(-1);
+    if (e == K_UP && sel > 0) sel--;
+    else if (e == K_DOWN && sel < n - 1) sel++;
+    else if (e == K_OK || e == K_EXE || e == K_RIGHT) return sel;
+    else if (e == K_BACK || e == K_LEFT) return -1;
+  }
+}
+
 static void wait_back(void) {
   for (;;) {
     ev_t e = next_event(-1);
@@ -89,22 +124,22 @@ static void wait_back(void) {
 }
 
 static void about(void) {
-  status_bar(A_GRAVE_MAJ " PROPOS");
+  status_bar("PARAM" E_MAJ_GRAVE "TRES");
   fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
-  const char *labels[5] = {"Nom", "Version de Lyra", "Syst" E_GRAVE "me officiel", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
-  const char *values[5] = {"Lyra", LYRA_VERSION, plat_info(0), plat_info(1), plat_info(2)};
-  int y = SB_H + 10;
-  fill(6, y - 1, SCR_W - 12, 5 * ROW_H + 1, C_LINE);
-  for (int i = 0; i < 5; i++, y += ROW_H) {
+  text(A_GRAVE_MAJ " propos", 12, SB_H + 6, false, C_MUTED, C_BG2);
+  const char *labels[3] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
+  const char *values[3] = {"Lyra", plat_info(1), plat_info(2)};
+  int y = SB_H + 26;
+  fill(6, y - 1, SCR_W - 12, 3 * ROW_H + 1, C_LINE);
+  for (int i = 0; i < 3; i++, y += ROW_H) {
     fill(7, y, SCR_W - 14, ROW_H - 1, C_WHITE);
     text(labels[i], 16, y + 6, false, C_INK, C_WHITE);
     text_right(values[i], SCR_W - 16, y + 6, false, C_MUTED, C_WHITE);
   }
-  y += 10;
-  text("Syst" E_GRAVE "me original et non officiel.", 12, y, false, C_MUTED, C_BG2);
-  text("Police : JetBrains Mono (SIL OFL 1.1)", 12, y + 16, false, C_MUTED, C_BG2);
-  text("MicroPython (licence MIT)", 12, y + 32, false, C_MUTED, C_BG2);
-  text("Retour au syst" E_GRAVE "me officiel : RESET au dos.", 12, y + 48, false, C_MUTED, C_BG2);
+  y += 12;
+  text("Police : Source Code Pro (SIL OFL 1.1)", 12, y, false, C_MUTED, C_BG2);
+  text("MicroPython (licence MIT)", 12, y + 16, false, C_MUTED, C_BG2);
+  text("Pour quitter Lyra : RESET au dos.", 12, y + 32, false, C_MUTED, C_BG2);
   wait_back();
 }
 
@@ -127,66 +162,71 @@ static void reset_all(void) {
 
 static void digits_menu(void) {
   static const char *const items[14] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"};
-  int c = menu("Chiffres significatifs", items, 14, clampi(g_settings.digits, 1, 14) - 1);
+  int c = page("Chiffres significatifs", items, 14, clampi(g_settings.digits, 1, 14) - 1);
   if (c >= 0) g_settings.digits = c + 1;
 }
 
 static void display_menu(void) {
-  char last[40];
-  snprintf(last, sizeof last, "Chiffres significatifs : %d", g_settings.digits);
-  const char *items[4] = {DISPLAYS[0], DISPLAYS[1], DISPLAYS[2], last};
-  int c = menu("Format r" E_AIGU "sultat", items, 4, clampi(g_settings.display, 0, 2));
-  if (c == 3) digits_menu();
-  else if (c >= 0) g_settings.display = c;
+  for (;;) {
+    char last[40];
+    snprintf(last, sizeof last, "Chiffres significatifs : %d", g_settings.digits);
+    const char *items[4] = {DISPLAYS[0], DISPLAYS[1], DISPLAYS[2], last};
+    int c = page("Format r" E_AIGU "sultat", items, 4, clampi(g_settings.display, 0, 2));
+    if (c != 3) {
+      if (c >= 0) g_settings.display = c;
+      return;
+    }
+    digits_menu();
+  }
 }
 
 static void choose(int r) {
   int c;
   switch (r) {
     case R_ANGLE:
-      c = menu(LABELS[r], ANGLES, 3, clampi(g_settings.angle, 0, 2));
+      c = page(LABELS[r], ANGLES, 3, clampi(g_settings.angle, 0, 2));
       if (c >= 0) g_settings.angle = c;
       break;
     case R_DISPLAY: display_menu(); break;
     case R_EDITION:
-      c = menu(LABELS[r], EDITIONS, 2, g_settings.linear ? 1 : 0);
+      c = page(LABELS[r], EDITIONS, 2, g_settings.linear ? 1 : 0);
       if (c >= 0) g_settings.linear = c == 1;
       break;
     case R_COMPLEX: {
       static const char *const items[3] = {"R" E_AIGU "el", "Alg" E_AIGU "brique   a+ib", "Exponentielle   re^(i\xce\xb8)"};
-      c = menu(LABELS[r], items, 3, clampi(g_settings.complex, 0, 2));
+      c = page(LABELS[r], items, 3, clampi(g_settings.complex, 0, 2));
       if (c >= 0) g_settings.complex = c;
       break;
     }
     case R_LED:
-      c = menu(LABELS[r], LEDS, 5, clampi(g_settings.led, 0, 4));
+      c = page(LABELS[r], LEDS, 5, clampi(g_settings.led, 0, 4));
       if (c >= 0) {
         g_settings.led = c;
         plat_led(c);
       }
       break;
     case R_SLEEP:
-      c = menu(LABELS[r], SLEEPS, 4, clampi(g_settings.sleep, 0, 3));
+      c = page(LABELS[r], SLEEPS, 4, clampi(g_settings.sleep, 0, 3));
       if (c >= 0) g_settings.sleep = c;
       break;
     case R_ACCESS: {
-      const char *items[1] = {g_settings.dark ? "Mode sombre : activ" E_AIGU : "Mode sombre : d" E_AIGU "sactiv" E_AIGU};
-      c = menu(LABELS[r], items, 1, 0);
+      static const char *const items[1] = {"Mode sombre"};
+      c = page(LABELS[r], items, 1, g_settings.dark ? 0 : -1);
       if (c == 0) g_settings.dark = !g_settings.dark;
       ui_refresh_screen();
       break;
     }
     case R_PYFONT:
-      c = menu(LABELS[r], PYFONTS, 2, g_settings.py_small ? 1 : 0);
+      c = page(LABELS[r], PYFONTS, 2, g_settings.py_small ? 1 : 0);
       if (c >= 0) g_settings.py_small = c == 1;
       break;
     case R_LANG: {
       static const char *const items[1] = {"Fran" "\xc3\xa7" "ais"};
-      menu(LABELS[r], items, 1, 0);
+      page(LABELS[r], items, 1, 0);
       break;
     }
     case R_COUNTRY:
-      c = menu(LABELS[r], COUNTRIES, NCOUNTRIES, clampi(g_settings.country, 0, NCOUNTRIES - 1));
+      c = page(LABELS[r], COUNTRIES, NCOUNTRIES, clampi(g_settings.country, 0, NCOUNTRIES - 1));
       if (c >= 0) g_settings.country = c;
       break;
     case R_ABOUT: about(); break;
@@ -201,8 +241,8 @@ void app_parametres(void) {
     if (sel >= top + VISIBLE) top = sel - VISIBLE + 1;
     draw(sel, top);
     ev_t e = next_event(-1);
-    if (e == K_UP) sel = sel > 0 ? sel - 1 : NROWS - 1;
-    else if (e == K_DOWN) sel = sel < NROWS - 1 ? sel + 1 : 0;
+    if (e == K_UP) { if (sel > 0) sel--; }
+    else if (e == K_DOWN) { if (sel < NROWS - 1) sel++; }
     else if (e == K_BACK) return;
     else if (sel == R_BRIGHT && (e == K_LEFT || e == K_RIGHT)) {
       plat_set_brightness(clampi(g_settings.brightness + (e == K_RIGHT ? 1 : -1), 1, 10));

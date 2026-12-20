@@ -38,6 +38,8 @@ typedef struct {
 // Couleurs de l'historique : sélection bleutée et filet entre les calculs
 #define C_HSEL RGB(0xdc, 0xe5, 0xf2)
 #define C_HSEP RGB(0xcd, 0xd5, 0xe0)
+// Fond des calculs, en alternance : blanc et blanc légèrement bleuté
+#define C_HALT RGB(0xf2, 0xf5, 0xfa)
 static int sel = -1, part = 0;  // part 0 = résultat, 1 = saisie
 static int bottom = -1;         // entrée affichée tout en bas
 
@@ -126,7 +128,8 @@ static void draw_history(void) {
     bool sOut = sel == i && part == 0, sIn = sel == i && part == 1;
     // Résultat (aligné à droite)
     int y = yb - b.hout;
-    color_t bg = sOut ? C_HSEL : C_WHITE;
+    color_t base = i % 2 ? C_HALT : C_WHITE;
+    color_t bg = sOut ? C_HSEL : base;
     fill(0, y, SCR_W, b.hout, bg);
     int x = SCR_W - 8 - b.out->w;
     if (x < 6) x = 6;
@@ -138,7 +141,7 @@ static void draw_history(void) {
     }
     // Saisie (alignée à gauche)
     y -= b.hin;
-    bg = sIn ? C_HSEL : C_WHITE;
+    bg = sIn ? C_HSEL : base;
     fill(0, y, SCR_W, b.hin, bg);
     lay_draw(b.in, 6, y + 4, false, C_INK, bg);
     y -= 1;

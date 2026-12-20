@@ -22,11 +22,11 @@ static const app_t APPS[12] = {
     {"Python", app_python},
     {"Statistiques", app_stats},
     {"Probabilit\xc3\xa9s", app_probas},
-    {"Inf\xc3\xa9rence", app_inference},
     {"\xc3\x89quations", app_equations},
     {"Suites", app_suites},
     {"R\xc3\xa9gressions", app_regressions},
     {"\xc3\x89l\xc3\xa9ments", app_elements},
+    {"Inf\xc3\xa9rence", app_inference},
     {"Finance", app_finance},
     {"Param\xc3\xa8tres", app_parametres},
 };
@@ -132,10 +132,11 @@ void lyra_main(void) {
     if (row > s_top + 1) s_top = row - 1;
     draw_home(sel);
     ev_t e = next_event(-1);
-    if (e == K_LEFT) sel = (sel + NAPPS - 1) % NAPPS;
-    else if (e == K_RIGHT) sel = (sel + 1) % NAPPS;
-    else if (e == K_DOWN) sel = (sel + COLS) % NAPPS;
-    else if (e == K_UP) sel = (sel + NAPPS - COLS) % NAPPS;
+    // aux bords, la sélection s'arrête (pas de retour au début)
+    if (e == K_LEFT) { if (sel > 0) sel--; }
+    else if (e == K_RIGHT) { if (sel < NAPPS - 1) sel++; }
+    else if (e == K_DOWN) { if (sel + COLS < NAPPS) sel += COLS; }
+    else if (e == K_UP) { if (sel >= COLS) sel -= COLS; }
     else if (e == K_OK || e == K_EXE) {
       if (APPS[sel].run) APPS[sel].run();
       else app_bientot(APPS[sel].name);

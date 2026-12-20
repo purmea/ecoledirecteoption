@@ -3,9 +3,8 @@
 
   python3 outils/generer_ressources.py [--apercu dossier]
 
-- Police : JetBrains Mono (c) 2020 The JetBrains Mono Project Authors,
-  licence SIL Open Font License 1.1
-  (voir ressources/LICENCE-JetBrainsMono.txt), rendue en deux tailles à chasse
+- Police : Source Code Pro (c) Adobe, licence SIL Open Font License 1.1
+  (voir ressources/LICENCE-SourceCodePro.md), rendue en deux tailles à chasse
   fixe : 10x18 et 7x14 pixels, 16 niveaux de gris. Les rares caractères absents
   sont pris dans DejaVu Sans Mono (ressources/LICENCE-DejaVu.txt) ;
   « ᴇ » (notation scientifique) est dessiné à partir d'un E réduit.
@@ -20,7 +19,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
 SRC = os.path.join(RACINE, 'src')
 
-POLICE = '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf'
+POLICE = os.path.join(RACINE, 'ressources', 'SourceCodePro-Regular.ttf')
 SECOURS = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
 
 # (largeur, hauteur, taille en pixels, ligne de base depuis le haut)
@@ -78,7 +77,7 @@ def main():
         apercu = sys.argv[sys.argv.index('--apercu') + 1]
     cps = jeu_de_caracteres()
     out = ['// Généré par outils/generer_ressources.py : ne pas modifier à la main.',
-           '// Police : JetBrains Mono (c) 2020 The JetBrains Mono Project Authors, licence SIL OFL 1.1.',
+           '// Police : Source Code Pro (c) Adobe, licence SIL OFL 1.1.',
            '#include "res.h"', '']
     out.append('const uint16_t FONT_CODES[%d] = {' % len(cps))
     out.append(', '.join('0x%04X' % c for c in cps))
@@ -109,8 +108,8 @@ def main():
             planche.save(os.path.join(apercu, 'police_%s.png' % k))
     open(os.path.join(SRC, 'res_font.c'), 'w').write('\n'.join(out) + '\n')
 
-    noms = ['calculs', 'grapheur', 'python', 'statistiques', 'probabilites', 'inference',
-            'equations', 'suites', 'regressions', 'elements', 'finance', 'parametres']
+    noms = ['calculs', 'grapheur', 'python', 'statistiques', 'probabilites', 'equations',
+            'suites', 'regressions', 'elements', 'inference', 'finance', 'parametres']
     out = ['// Généré par outils/generer_ressources.py : ne pas modifier à la main.',
            '// Icônes originales de Lyra (56x56), couleur RGB565 et opacité.', '#include "res.h"', '']
     for n in noms:

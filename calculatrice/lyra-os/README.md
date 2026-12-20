@@ -25,7 +25,7 @@ appuie sur le bouton RESET.
 | Régressions   | 3 séries ; nuage de points ; modèles affine, proportionnel, polynômes de degré 2 à 4, logarithmique, exponentiel, puissance, logistique, trigonométrique ; coefficients et r² |
 | Éléments      | tableau périodique des 118 éléments (familles en couleur), fiche de chaque élément, recherche par nom, symbole ou numéro |
 | Finance       | intérêts simples et composés (N, I%, PV, Pmt, FV, P/Y, C/Y) : calcule l'inconnue choisie |
-| Paramètres    | unité d'angle (radians, degrés, grades), format du résultat (décimal, scientifique, ingénieur, chiffres significatifs), format d'écriture (naturelle, en ligne), forme complexe (réel, algébrique, exponentielle), luminosité (curseur), LED (éteinte, bleue, violette, blanche, cyan ; jamais rouge, verte ni jaune-vert, couleurs du mode examen), mise en veille, accessibilité (mode sombre), police Python, langue, pays, à propos (version du système officiel, numéro de série), restaurer la calculatrice. Pas de mode examen. La touche maison revient au menu de Lyra. |
+| Paramètres    | unité d'angle (radians, degrés, grades), format du résultat (décimal, scientifique, ingénieur, chiffres significatifs), format d'écriture (naturelle, en ligne), forme complexe (réel, algébrique, exponentielle), luminosité (curseur), LED (éteinte, bleue, violette, blanche, cyan ; jamais rouge, verte ni jaune-vert, couleurs du mode examen), mise en veille (2 minutes par défaut, luminosité au maximum), accessibilité (mode sombre), police Python, langue, pays, à propos (numéro de série, FCC ID), restaurer la calculatrice. Pas de mode examen. La touche maison revient au menu de Lyra. |
 
 Le reste du système : écran d'accueil à 3 colonnes qui défile, barre d'état avec batterie
 (et charge), touche Maison pour revenir à l'accueil, touche On/Off pour éteindre, baisse de
@@ -125,8 +125,8 @@ la page d'installation la remplace par celle que l'utilisateur tape.
 
 ## Licences
 
-- Police : JetBrains Mono, © 2020 The JetBrains Mono Project Authors, licence SIL Open Font
-  License 1.1 (`ressources/LICENCE-JetBrainsMono.txt`). Quelques caractères viennent de
+- Police : Source Code Pro, © Adobe, licence SIL Open Font License 1.1
+  (`ressources/LICENCE-SourceCodePro.md`). Quelques caractères viennent de
   DejaVu Sans Mono (`ressources/LICENCE-DejaVu.txt`).
 - Icônes : dessins originaux de Lyra. L'icône Python reprend le logo du langage Python
   (marque de la Python Software Foundation) pour désigner l'application Python.

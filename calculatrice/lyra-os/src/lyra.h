@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 // Réglages (fichier « reglages.lyr ») ; LYRA_SETTINGS_V change quand la forme change
-#define LYRA_SETTINGS_V 3
+#define LYRA_SETTINGS_V 4
 enum { ANG_RAD, ANG_DEG, ANG_GRAD };
 enum { DISP_DEC, DISP_SCI, DISP_ENG };
 enum { CPLX_REAL, CPLX_ALG, CPLX_EXP };
@@ -23,7 +23,7 @@ typedef struct {
   int country;     // pays (indice dans la liste des Paramètres)
   int led;         // LED : 0 éteinte, sinon couleur (voir plat_led)
 } settings_t;
-#define SETTINGS_DEFAULT {LYRA_SETTINGS_V, ANG_RAD, DISP_DEC, 10, false, CPLX_REAL, 8, 3, false, true, 0, 0}
+#define SETTINGS_DEFAULT {LYRA_SETTINGS_V, ANG_RAD, DISP_DEC, 10, false, CPLX_REAL, 10, 2, false, true, 0, 0}
 
 extern settings_t g_settings;
 
