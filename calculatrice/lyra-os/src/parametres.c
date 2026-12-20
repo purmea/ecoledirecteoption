@@ -127,11 +127,11 @@ static void about(void) {
   status_bar("PARAM" E_MAJ_GRAVE "TRES");
   fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
   text(A_GRAVE_MAJ " propos", 12, SB_H + 6, false, C_MUTED, C_BG2);
-  const char *labels[3] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
-  const char *values[3] = {"Lyra", plat_info(1), plat_info(2)};
+  const char *labels[4] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID", "Touche maison"};
+  const char *values[4] = {"Lyra", plat_info(1), plat_info(2), plat_info(3)};
   int y = SB_H + 26;
-  fill(6, y - 1, SCR_W - 12, 3 * ROW_H + 1, C_LINE);
-  for (int i = 0; i < 3; i++, y += ROW_H) {
+  fill(6, y - 1, SCR_W - 12, 4 * ROW_H + 1, C_LINE);
+  for (int i = 0; i < 4; i++, y += ROW_H) {
     fill(7, y, SCR_W - 14, ROW_H - 1, C_WHITE);
     text(labels[i], 16, y + 6, false, C_INK, C_WHITE);
     text_right(values[i], SCR_W - 16, y + 6, false, C_MUTED, C_WHITE);

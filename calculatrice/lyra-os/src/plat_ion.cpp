@@ -163,8 +163,14 @@ extern "C" void plat_push(int x, int y, int w, int h, const uint16_t *pixels) {
   }
 }
 
+// État du point de reprise de la touche Maison (diagnostic, voir À propos)
+static int s_homeState = -1;
+
 extern "C" const char *plat_info(int which) {
   switch (which) {
+    case 3:
+      return s_homeState == 0 ? "active" : s_homeState == 1 ? "active (utilis" "\xc3\xa9" "e)"
+             : s_homeState == 2 ? "refus" "\xc3\xa9" "e par le syst" "\xc3\xa8" "me" : "inconnue";
     case 0: return Ion::softwareVersion();  // système officiel installé
     case 1: return Ion::serialNumber();
     default: return Ion::fccId();
@@ -275,6 +281,7 @@ void ion_main(int argc, const char *const argv[]) {
    * le système officiel). Lyra revient alors à son écran d'accueil. */
   using namespace Ion::CircuitBreaker;
   Status st = setCheckpoint(CheckpointType::Home);
+  s_homeState = st == Status::Interrupted ? 1 : st == Status::Ignored ? 2 : 0;
   if (st == Status::Interrupted) {
     s_dimmed = false;
     s_lastActivity = Ion::Timing::millis();
