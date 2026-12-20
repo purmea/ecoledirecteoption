@@ -60,7 +60,7 @@ static void compile(int i) {
 
 static double fval(int i, double x) {
   if (!FN[i]) return NAN;
-  return eval_d(FN[i], x, 0, g_settings.deg);
+  return eval_d(FN[i], x, 0, g_settings.angle);
 }
 
 static double nice_step(double range, double target) {
@@ -359,7 +359,7 @@ static bool read_value(const char *title, const char *label, double *v) {
   if (!prompt(title, label, b, sizeof b)) return false;
   arena_t ar = {g_work.c, WORK_SIZE, 0};
   node_t *n = parse(b, &ar);
-  num_t r = eval_exact(n, nq(0, 1), g_settings.deg);
+  num_t r = eval_exact(n, nq(0, 1), g_settings.angle);
   double d = ntod(r);
   if (!n || r.k == NK_ERR || !isfinite(d)) {
     toast("Valeur incorrecte");

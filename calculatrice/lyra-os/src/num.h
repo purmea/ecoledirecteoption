@@ -52,6 +52,8 @@ num_t nfinish(num_t a);  // vérifie NaN / infini
 
 // Décimal avec `sig` chiffres significatifs ; renvoie true si l'écriture est exacte
 bool fmt_double(double v, char *out, int sig);
+// Décimal selon les Paramètres (format et chiffres significatifs)
+void fmt_result(double v, char *out);
 // Écriture linéaire réutilisable dans une saisie (ex. « 3√(2)/4 », « 2π/3 »)
 void num_linear(num_t a, char *out, int max);
 const char *err_text(err_t e);

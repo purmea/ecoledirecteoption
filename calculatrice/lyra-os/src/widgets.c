@@ -31,7 +31,7 @@ double eval_text(const char *s) {
   arena_t ar = {buf, sizeof buf, 0};
   node_t *n = parse(s, &ar);
   if (!n || uses_x(n)) return NAN;
-  num_t r = eval_exact(n, nq(0, 1), g_settings.deg);
+  num_t r = eval_exact(n, nq(0, 1), g_settings.angle);
   if (r.k == NK_ERR) return NAN;
   return ntod(r);
 }

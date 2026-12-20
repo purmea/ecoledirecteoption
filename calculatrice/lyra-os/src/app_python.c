@@ -283,9 +283,15 @@ static void create_examples(void) {
 
 /* ---------- console : lignes ---------- */
 
-#define CON_ROWS 13
-#define CON_RH 17
-#define COLS 45
+/* Police Python (Paramètres) : petite (7 × 14) ou grande (10 × 18). Une ligne
+ * de texte tient dans BAND (320 × 18 points au plus). */
+#define PY_BIG (!g_settings.py_small)
+#define PY_FW (PY_BIG ? FONT_LW : FONT_SW)
+#define PY_FH (PY_BIG ? FONT_LH : FONT_SH)
+#define PY_TY (PY_BIG ? 0 : 1)  // décalage du texte dans sa ligne
+#define CON_RH (PY_BIG ? 18 : 17)
+#define CON_ROWS (PY_BIG ? 12 : 13)
+#define COLS (PY_BIG ? 31 : 45)
 
 static int s_ctot;        // lignes écrites depuis le début
 static bool s_open;       // la dernière ligne peut encore recevoir du texte
@@ -363,9 +369,9 @@ static const char *skip_glyphs(const char *s, int n) {
 }
 
 static void draw_input(const input_row_t *in, int y, color_t bg) {
-  int pw = text_w(in->prefix, false);
-  text(in->prefix, 4, y + 1, false, C_ACC_D, bg);
-  int cols = (SCR_W - 8 - pw) / FONT_SW - 1;
+  int pw = text_w(in->prefix, PY_BIG);
+  text(in->prefix, 4, y + PY_TY, PY_BIG, C_ACC_D, bg);
+  int cols = (SCR_W - 8 - pw) / PY_FW - 1;
   int cc = glyphs(in->buf, in->cur), first = cc > cols ? cc - cols : 0;
   const char *vis = skip_glyphs(in->buf, first);
   char b[LINE_MAX + 1];
@@ -376,8 +382,8 @@ static void draw_input(const input_row_t *in, int y, color_t bg) {
     while (((unsigned char)*p & 0xC0) == 0x80);
   }
   b[k] = 0;
-  text(b, 4 + pw, y + 1, false, C_INK, bg);
-  if (in->caret) fill(4 + pw + (cc - first) * FONT_SW, y + 1, 2, FONT_SH, C_INK);
+  text(b, 4 + pw, y + PY_TY, PY_BIG, C_INK, bg);
+  if (in->caret) fill(4 + pw + (cc - first) * PY_FW, y + PY_TY, 2, PY_FH, C_INK);
 }
 
 static void con_paint(const input_row_t *in) {
@@ -393,12 +399,12 @@ static void con_paint(const input_row_t *in) {
     if (i < s_ctot) {
       const char *l = con_line(i);
       if (l[0] == 1) {
-        text(l + 1, 4, y + 1, false, C_ACC_D, C_WHITE);
+        text(l + 1, 4, y + PY_TY, PY_BIG, C_ACC_D, C_WHITE);
         // la saisie elle-même en noir, après l'invite
         int pl = (l[1] == '>' || l[1] == '.') ? 4 : 0;
-        if (pl) text(l + 1 + pl, 4 + pl * FONT_SW, y + 1, false, C_INK, C_WHITE);
+        if (pl) text(l + 1 + pl, 4 + pl * PY_FW, y + PY_TY, PY_BIG, C_INK, C_WHITE);
       } else {
-        text(l + 1, 4, y + 1, false, C_INK, C_WHITE);
+        text(l + 1, 4, y + PY_TY, PY_BIG, C_INK, C_WHITE);
       }
     } else if (in && i == s_ctot) {
       draw_input(in, y, C_WHITE);
@@ -655,9 +661,9 @@ static void console(const char *script) {
 
 /* ---------- éditeur ---------- */
 
-#define ED_ROWS 14
-#define ED_RH 15
-#define ED_COLS 45
+#define ED_ROWS (PY_BIG ? 12 : 14)
+#define ED_RH (PY_BIG ? 18 : 15)
+#define ED_COLS (PY_BIG ? 31 : 45)
 
 static int s_len, s_cur, s_vtop, s_hx;
 static bool s_dirty;
@@ -780,13 +786,13 @@ static void editor_paint(bool caret) {
           char ch[5];
           memcpy(ch, T() + p + i, k);
           ch[k] = 0;
-          text(ch, 2 + (g - s_hx) * FONT_SW, y, false, col[i], bg);
+          text(ch, 2 + (g - s_hx) * PY_FW, y + PY_TY, PY_BIG, col[i], bg);
         }
         g++;
         i += k;
       }
       if (s_hx > 0) fill(0, y, 1, ED_RH, C_ACC);
-      if (here && caret) fill(2 + (ccol - s_hx) * FONT_SW - 1, y, 2, FONT_SH, C_INK);
+      if (here && caret) fill(2 + (ccol - s_hx) * PY_FW - 1, y + PY_TY, 2, PY_FH, C_INK);
       p = e + 1;
     } else {
       p = s_len + 1;

@@ -276,20 +276,20 @@ static void solve_numeric(sol_t *s) {
   double lo = ES->lo, hi = ES->hi;
   const int N = 2000;
   double h = (hi - lo) / N;
-  double x0 = lo, y0 = eval_d(f, lo, 0, g_settings.deg) - eval_d(g, lo, 0, g_settings.deg);
+  double x0 = lo, y0 = eval_d(f, lo, 0, g_settings.angle) - eval_d(g, lo, 0, g_settings.angle);
   int found = 0;
   for (int k = 1; k <= N && found < RMAX; k++) {
-    double x1 = lo + k * h, y1 = eval_d(f, x1, 0, g_settings.deg) - eval_d(g, x1, 0, g_settings.deg);
+    double x1 = lo + k * h, y1 = eval_d(f, x1, 0, g_settings.angle) - eval_d(g, x1, 0, g_settings.angle);
     if (isfinite(y0) && isfinite(y1) && (y0 == 0 || y0 * y1 < 0)) {
       double a = x0, b = x1, fa = y0, r = a;
       if (y0 != 0) {
         for (int it = 0; it < 100; it++) {
-          double m = (a + b) / 2, fm = eval_d(f, m, 0, g_settings.deg) - eval_d(g, m, 0, g_settings.deg);
+          double m = (a + b) / 2, fm = eval_d(f, m, 0, g_settings.angle) - eval_d(g, m, 0, g_settings.angle);
           if ((fm < 0) == (fa < 0)) { a = m; fa = fm; } else b = m;
         }
         r = (a + b) / 2;
       }
-      double fr = eval_d(f, r, 0, g_settings.deg) - eval_d(g, r, 0, g_settings.deg);
+      double fr = eval_d(f, r, 0, g_settings.angle) - eval_d(g, r, 0, g_settings.angle);
       if (fabs(fr) < 1e-6 * (1 + fabs(y0) + fabs(y1))) {
         if (fabs(r) < h * 1e-6) r = 0;
         char nm[8];
@@ -297,7 +297,7 @@ static void solve_numeric(sol_t *s) {
         add_exact(s, nm, nd(r));
         found++;
       }
-      if (y1 == 0) { k++; x1 = lo + k * h; y1 = eval_d(f, x1, 0, g_settings.deg) - eval_d(g, x1, 0, g_settings.deg); }
+      if (y1 == 0) { k++; x1 = lo + k * h; y1 = eval_d(f, x1, 0, g_settings.angle) - eval_d(g, x1, 0, g_settings.angle); }
     }
     x0 = x1;
     y0 = y1;
@@ -455,7 +455,7 @@ static bool edit_num(num_t *v, const char *prefix, ev_t first) {
     char ab[2048];
     arena_t ar = {ab, sizeof ab, 0};
     node_t *n = parse(buf, &ar);
-    num_t r = n && !uses_x(n) ? eval_exact(n, nq(0, 1), g_settings.deg) : nerr(ERR_SYNTAX);
+    num_t r = n && !uses_x(n) ? eval_exact(n, nq(0, 1), g_settings.angle) : nerr(ERR_SYNTAX);
     if (r.k != NK_ERR) {
       *v = r;
       return true;

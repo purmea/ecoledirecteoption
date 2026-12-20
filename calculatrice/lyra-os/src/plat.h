@@ -30,6 +30,8 @@ bool plat_remove(const char *name, const char *ext);
 bool plat_rename(const char *old_name, const char *ext, const char *new_name);
 int plat_free_space(void);
 bool plat_key_down(int key);  // touche enfoncée en ce moment (numéro de touche)
+// Informations : 0 version du système officiel, 1 numéro de série, 2 identifiant FCC
+const char *plat_info(int which);
 
 // Fourni par Lyra
 void lyra_main(void);

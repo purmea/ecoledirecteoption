@@ -4,11 +4,25 @@
 
 #include <stdbool.h>
 
+// Réglages (fichier « reglages.lyr ») ; LYRA_SETTINGS_V change quand la forme change
+#define LYRA_SETTINGS_V 2
+enum { ANG_RAD, ANG_DEG, ANG_GRAD };
+enum { DISP_DEC, DISP_SCI, DISP_ENG };
+enum { CPLX_REAL, CPLX_ALG, CPLX_EXP };
 typedef struct {
-  bool deg;      // unité d'angle : degrés (sinon radians)
-  bool decimal;  // résultats seulement en décimal (sinon exact + décimal)
+  int version;     // LYRA_SETTINGS_V
+  int angle;       // ANG_RAD, ANG_DEG ou ANG_GRAD
+  int display;     // format des résultats : DISP_DEC, DISP_SCI, DISP_ENG
+  int digits;      // chiffres significatifs (1 à 14)
+  bool linear;     // écriture en ligne (sinon naturelle, en 2D)
+  int complex;     // forme complexe : CPLX_REAL, CPLX_ALG, CPLX_EXP
   int brightness;  // luminosité de 1 à 5
+  int sleep;       // mise en veille : 0 à 3 (30 s, 1 min, 2 min, 5 min)
+  bool dark;       // accessibilité : mode sombre
+  bool py_small;   // police Python petite (sinon grande)
+  int country;     // pays (indice dans la liste des Paramètres)
 } settings_t;
+#define SETTINGS_DEFAULT {LYRA_SETTINGS_V, ANG_RAD, DISP_DEC, 10, false, CPLX_REAL, 4, 3, false, true, 0}
 
 extern settings_t g_settings;
 

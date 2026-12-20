@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "lyra.h"
 #include "ui.h"
 
 static int64_t gcd64(int64_t a, int64_t b) {
@@ -321,6 +322,44 @@ bool fmt_double(double v, char *out, int sig) {
   }
   *o = 0;
   return exact;
+}
+
+// Écriture scientifique (mantisse entre 1 et 10) ou ingénieur (exposant multiple de 3)
+static void fmt_exp(double v, char *out, int sig, bool eng) {
+  if (isnan(v) || isinf(v) || v == 0) { fmt_double(v, out, sig); return; }
+  char *o = out;
+  if (v < 0) { *o++ = '-'; v = -v; }
+  int e = (int)floor(log10(v));
+  long long lim = 1;
+  for (int i = 0; i < sig; i++) lim *= 10;
+  long long m = llround(v / p10(e - (sig - 1)));
+  if (m >= lim) { e++; m = llround(v / p10(e - (sig - 1))); }
+  if (m < lim / 10) { e--; m = llround(v / p10(e - (sig - 1))); }
+  char dg[24];
+  for (int i = sig - 1; i >= 0; i--) { dg[i] = (char)('0' + m % 10); m /= 10; }
+  int nd_ = sig;
+  int lead = 1;
+  if (eng) {
+    int r = ((e % 3) + 3) % 3;
+    lead = 1 + r;
+    e -= r;
+  }
+  while (nd_ > lead && dg[nd_ - 1] == '0') nd_--;
+  for (int i = 0; i < lead; i++) *o++ = i < sig ? dg[i] : '0';
+  if (nd_ > lead) {
+    *o++ = '.';
+    for (int i = lead; i < nd_; i++) *o++ = dg[i];
+  }
+  if (e != 0 || !eng) o += sprintf(o, "\xe1\xb4\x87%d", e);
+  *o = 0;
+}
+
+void fmt_result(double v, char *out) {
+  int sig = g_settings.digits;
+  if (sig < 1 || sig > 14) sig = 10;
+  if (g_settings.display == DISP_SCI) fmt_exp(v, out, sig, false);
+  else if (g_settings.display == DISP_ENG) fmt_exp(v, out, sig, true);
+  else fmt_double(v, out, sig);
 }
 
 void num_linear(num_t a, char *out, int max) {

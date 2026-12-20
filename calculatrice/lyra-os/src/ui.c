@@ -30,6 +30,9 @@ static bool s_direct = false;
 // Zone modifiée depuis le dernier envoi (lignes d_y0 à d_y1 exclue)
 static int d_y0 = SCR_H, d_y1 = 0;
 static inline void dirty(int y0, int y1) {
+  if (y0 < 0) y0 = 0;
+  if (y1 > SCR_H) y1 = SCR_H;
+  if (y1 <= y0) return;
   if (y0 < d_y0) d_y0 = y0;
   if (y1 > d_y1) d_y1 = y1;
 }
@@ -168,6 +171,7 @@ void blit(int x, int y, int w, int h, const uint16_t *px, const uint8_t *alpha) 
   }
   for (int j = 0; j < h; j++) {
     int yy = y + j;
+    if (yy < s_clip.y || yy >= s_clip.y + s_clip.h || yy < s_by || yy >= s_by + s_bh) continue;
     for (int i = 0; i < w; i++) {
       int xx = x + i;
       if (!visible(xx, yy)) continue;
@@ -335,7 +339,8 @@ void text_right(const char *s, int rx, int y, bool large, color_t fg, color_t bg
 void status_bar(const char *title) {
   ui_noclip();
   fill(0, 0, SCR_W, SB_H, C_ACC);
-  text(g_settings.deg ? "deg" : "rad", 5, 2, false, C_INK, C_ACC);
+  static const char *const ANG[3] = {"rad", "deg", "gra"};
+  text(ANG[(unsigned)g_settings.angle < 3 ? g_settings.angle : 0], 5, 2, false, C_INK, C_ACC);
   if (g_shift || g_alpha) {
     const char *m = g_alpha ? (g_shift ? "A" : "a") : "shift";
     int w = text_w(m, false) + 4;

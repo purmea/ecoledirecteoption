@@ -14,7 +14,7 @@ appuie sur le bouton RESET.
 
 | Application   | Ce qu'elle fait |
 |---------------|-----------------|
-| Calculs       | résultats exacts (fractions, racines, multiples de π) et valeur décimale, affichage en 2D, historique, boîte à outils, `ans` |
+| Calculs       | résultats exacts (fractions, racines, multiples de π) et valeur décimale, affichage en 2D ou en ligne, nombres complexes (`i`, `re`, `im`, `arg`, `conj`, forme algébrique ou exponentielle), historique, boîte à outils, `ans` |
 | Grapheur      | 4 fonctions ; onglets Expressions / Graphique / Tableau ; curseur, zoom, zoom automatique, repère orthonormé, fenêtre, aller à x, zéros, extremums ; tableau de valeurs |
 | Python        | MicroPython 1.29 ; liste des scripts (créer, renommer, supprimer, importation automatique), éditeur avec couleurs et retrait automatique, boîte à outils par thèmes, console avec historique ; modules `math`, `cmath`, `random`, `kandinsky` (dessin), `turtle`, `matplotlib.pyplot`, `ion` (clavier), `time` ; la touche retour interrompt un programme |
 | Statistiques  | 3 séries (valeurs, effectifs) ; histogramme, boîte à moustaches, tableau des statistiques (moyenne, écart type, quartiles, médiane…) |
@@ -25,12 +25,12 @@ appuie sur le bouton RESET.
 | Régressions   | 3 séries ; nuage de points ; modèles affine, proportionnel, polynômes de degré 2 à 4, logarithmique, exponentiel, puissance, logistique, trigonométrique ; coefficients et r² |
 | Éléments      | tableau périodique des 118 éléments (familles en couleur), fiche de chaque élément, recherche par nom, symbole ou numéro |
 | Finance       | intérêts simples et composés (N, I%, PV, Pmt, FV, P/Y, C/Y) : calcule l'inconnue choisie |
-| Paramètres    | unité d'angle, format du résultat, luminosité, à propos |
+| Paramètres    | unité d'angle (radians, degrés, grades), format du résultat (décimal, scientifique, ingénieur, chiffres significatifs), format d'écriture (naturelle, en ligne), forme complexe (réel, algébrique, exponentielle), luminosité, mise en veille, accessibilité (mode sombre), police Python, langue, pays, à propos (version du système officiel, numéro de série), restaurer la calculatrice. Pas de mode examen. |
 
-Le reste du système : écran d'accueil 4 × 3, barre d'état avec batterie (et charge),
-touche Maison pour revenir à l'accueil, touche On/Off pour éteindre, baisse de la
-luminosité après 45 s et mise en veille après 5 min sans touche (pas quand la calculatrice
-est branchée). L'écran est dessiné en mémoire puis envoyé d'un seul coup, sans effet de
+Le reste du système : écran d'accueil à 3 colonnes qui défile, barre d'état avec batterie
+(et charge), touche Maison pour revenir à l'accueil, touche On/Off pour éteindre, baisse de
+la luminosité puis mise en veille après le délai choisi dans les Paramètres (pas quand la
+calculatrice est branchée). L'écran est dessiné en mémoire puis envoyé d'un seul coup, sans effet de
 balayage. Pendant que Python tourne, sa mémoire prend la place de cette image : l'écran est
 alors dessiné par petits rectangles, toujours sans balayage.
 
@@ -118,7 +118,8 @@ la page d'installation la remplace par celle que l'utilisateur tape.
 - `src/res_elements.c` : données des éléments, générées par `outils/generer_elements.py`
   à partir du paquet Python `mendeleev` (noms français écrits dans le script).
 - `src/res_font.c`, `src/res_icons.c` : générés par `outils/generer_ressources.py` à partir
-  de la police et de `ressources/icones/`.
+  de la police et de `ressources/icones/` (icônes 56 × 56 dessinées par
+  `outils/dessiner_icones.py`).
 - `outils/faire_installeur.py` : fabrique la page d'installation.
 - `module.mak` : liste des fichiers compilés.
 
@@ -127,7 +128,8 @@ la page d'installation la remplace par celle que l'utilisateur tape.
 - Police : JetBrains Mono, © 2020 The JetBrains Mono Project Authors, licence SIL Open Font
   License 1.1 (`ressources/LICENCE-JetBrainsMono.txt`). Quelques caractères viennent de
   DejaVu Sans Mono (`ressources/LICENCE-DejaVu.txt`).
-- Icônes : dessins originaux de Lyra.
+- Icônes : dessins originaux de Lyra. L'icône Python reprend le logo du langage Python
+  (marque de la Python Software Foundation) pour désigner l'application Python.
 - MicroPython : © 2013-2025 Damien P. George et contributeurs, licence MIT ; téléchargé par
   `construire.sh`, sa licence est copiée dans `python/micropython_embed/LICENSE`.
 - Données des éléments : paquet `mendeleev` (licence MIT), mis en forme par

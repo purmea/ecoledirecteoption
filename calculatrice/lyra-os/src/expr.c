@@ -10,11 +10,13 @@
 #ifndef M_E
 #define M_E 2.71828182845904523536
 #endif
+// Demi-tour dans l'unité d'angle : 180 degrés ou 200 grades
+#define HALF(u) ((u) == 2 ? 200 : 180)
 
 const char *const FUNC_NAMES[F_COUNT] = {
     "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
     "ln", "log", "exp", "abs", "root", "floor", "ceil", "round",
-    "binomial", "permute", "gcd", "lcm"};
+    "binomial", "permute", "gcd", "lcm", "arg", "re", "im", "conj"};
 
 void *arena_alloc(arena_t *ar, size_t n) {
   n = (n + 7) & ~(size_t)7;
@@ -27,7 +29,7 @@ void *arena_alloc(arena_t *ar, size_t n) {
 
 /* ---------- analyse lexicale ---------- */
 
-typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_SEQ, T_OP, T_ERR } ttype_t;
+typedef enum { T_END, T_NUM, T_FUNC, T_SQRT, T_PI, T_E, T_X, T_ANS, T_SEQ, T_I, T_OP, T_ERR } ttype_t;
 
 bool g_expr_seq = false;
 double (*g_seq_eval)(int which, double index) = NULL;
@@ -57,7 +59,8 @@ static const word_t WORDS[] = {
     {"sin", T_FUNC, F_SIN}, {"cos", T_FUNC, F_COS}, {"tan", T_FUNC, F_TAN},
     {"log", T_FUNC, F_LOG}, {"exp", T_FUNC, F_EXP}, {"abs", T_FUNC, F_ABS},
     {"gcd", T_FUNC, F_GCD}, {"lcm", T_FUNC, F_LCM}, {"ans", T_ANS, 0},
-    {"ln", T_FUNC, F_LN}, {"pi", T_PI, 0}, {"x", T_X, 0}, {"e", T_E, 0},
+    {"arg", T_FUNC, F_ARG}, {"conj", T_FUNC, F_CONJ}, {"re", T_FUNC, F_RE}, {"im", T_FUNC, F_IM},
+    {"ln", T_FUNC, F_LN}, {"pi", T_PI, 0}, {"x", T_X, 0}, {"e", T_E, 0}, {"i", T_I, 0},
 };
 
 static bool isdig(char c) { return c >= '0' && c <= '9'; }
@@ -185,7 +188,7 @@ static node_t *unary(parser_t *P);
 
 static bool starts_primary(parser_t *P) {
   ttype_t t = P->L.t;
-  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS || t == T_SEQ || is_op(P, '(');
+  return t == T_NUM || t == T_FUNC || t == T_SQRT || t == T_PI || t == T_E || t == T_X || t == T_ANS || t == T_SEQ || t == T_I || is_op(P, '(');
 }
 
 static node_t *postfix(parser_t *P);
@@ -210,6 +213,7 @@ static node_t *primary(parser_t *P) {
     case T_E: lex(L); return mk(P, N_E, NULL, NULL);
     case T_X: lex(L); return mk(P, N_X, NULL, NULL);
     case T_ANS: lex(L); return mk(P, N_ANS, NULL, NULL);
+    case T_I: lex(L); return mk(P, N_I, NULL, NULL);
     case T_SEQ: {
       int which = L->op;
       lex(L);
@@ -357,11 +361,11 @@ static bool sin_table(int64_t k, num_t *out) {
 }
 
 // Angle exprimé en tours de π (t = angle/π) si c'est une fraction
-static bool angle_turns(num_t a, bool deg, int64_t *tn, int64_t *td) {
+static bool angle_turns(num_t a, int deg, int64_t *tn, int64_t *td) {
   if (deg) {
     if (a.k != NK_Q) return false;
     int64_t d;
-    if (__builtin_mul_overflow(a.d, (int64_t)180, &d)) return false;
+    if (__builtin_mul_overflow(a.d, (int64_t)HALF(deg), &d)) return false;
     num_t t = nq(a.n, d);
     *tn = t.n;
     *td = t.d;
@@ -372,8 +376,8 @@ static bool angle_turns(num_t a, bool deg, int64_t *tn, int64_t *td) {
   return false;
 }
 
-static num_t from_turns(int64_t n, int64_t d, bool deg) {
-  if (deg) return nq(n * 180, d);
+static num_t from_turns(int64_t n, int64_t d, int deg) {
+  if (deg) return nq(n * HALF(deg), d);
   return n == 0 ? nq(0, 1) : npi(n, d);
 }
 
@@ -417,9 +421,9 @@ static num_t exact_int_or_d(double v) {
   return nd(v);
 }
 
-static num_t eval_func(const node_t *n, num_t a, num_t b, bool deg) {
+static num_t eval_func(const node_t *n, num_t a, num_t b, int deg) {
   double x = ntod(a);
-  double ang = deg ? x * M_PI / 180 : x;
+  double ang = deg ? x * M_PI / HALF(deg) : x;
   int64_t tn, td, i, j;
   switch (n->f) {
     case F_SIN: case F_COS: case F_TAN:
@@ -447,11 +451,11 @@ static num_t eval_func(const node_t *n, num_t a, num_t b, bool deg) {
         return from_turns(tn, td, deg);
       } else {
         double r = n->f == F_ASIN ? asin(x) : acos(x);
-        return nd(deg ? r * 180 / M_PI : r);
+        return nd(deg ? r * HALF(deg) / M_PI : r);
       }
     case F_ATAN:
       if (atan_table(a, &tn, &td)) return from_turns(tn, td, deg);
-      return nd(deg ? atan(x) * 180 / M_PI : atan(x));
+      return nd(deg ? atan(x) * HALF(deg) / M_PI : atan(x));
     case F_SINH: return nd(sinh(x));
     case F_COSH: return nd(cosh(x));
     case F_TANH: return nd(tanh(x));
@@ -518,12 +522,17 @@ static num_t eval_func(const node_t *n, num_t a, num_t b, bool deg) {
         if (g0 == 0) return nq(0, 1);
         return nmul(nq(p / g0, 1), nq(q, 1));
       }
+    case F_RE: case F_CONJ: return a;
+    case F_IM: return nq(0, 1);
+    case F_ARG:
+      if (nzero(a)) return nerr(ERR_UNDEF);
+      return x > 0 ? nq(0, 1) : from_turns(1, 1, deg);
     default:
       return nerr(ERR_SYNTAX);
   }
 }
 
-num_t eval_exact(const node_t *n, num_t ans, bool deg) {
+num_t eval_exact(const node_t *n, num_t ans, int deg) {
   if (!n) return nerr(ERR_SYNTAX);
   num_t a, b;
   switch (n->t) {
@@ -532,6 +541,7 @@ num_t eval_exact(const node_t *n, num_t ans, bool deg) {
     case N_E: return nd(M_E);
     case N_X: return nerr(ERR_X);
     case N_ANS: return ans;
+    case N_I: return nerr(ERR_NONREAL);
     case N_SEQ:
       if (!g_seq_eval) return nerr(ERR_SYNTAX);
       a = eval_exact(n->a, ans, deg);
@@ -569,12 +579,12 @@ num_t eval_exact(const node_t *n, num_t ans, bool deg) {
 
 /* ---------- calcul décimal rapide ---------- */
 
-double eval_d(const node_t *n, double x, double ans, bool deg) {
+double eval_d(const node_t *n, double x, double ans, int deg) {
   if (!n) return NAN;
   double a = 0, b = 0;
   if (n->a) a = eval_d(n->a, x, ans, deg);
   if (n->b) b = eval_d(n->b, x, ans, deg);
-  double ang = deg ? a * M_PI / 180 : a;
+  double ang = deg ? a * M_PI / HALF(deg) : a;
   switch (n->t) {
     case N_NUM: return ntod(n->v);
     case N_PI: return M_PI;
@@ -582,6 +592,7 @@ double eval_d(const node_t *n, double x, double ans, bool deg) {
     case N_X: return x;
     case N_ANS: return ans;
     case N_SEQ: return g_seq_eval ? g_seq_eval(n->argc, a) : NAN;
+    case N_I: return NAN;  // non réel
     case N_NEG: return -a;
     case N_ADD: return a + b;
     case N_SUB: return a - b;
@@ -601,9 +612,9 @@ double eval_d(const node_t *n, double x, double ans, bool deg) {
         case F_SIN: return sin(ang);
         case F_COS: return cos(ang);
         case F_TAN: return tan(ang);
-        case F_ASIN: { double r = asin(a); return deg ? r * 180 / M_PI : r; }
-        case F_ACOS: { double r = acos(a); return deg ? r * 180 / M_PI : r; }
-        case F_ATAN: { double r = atan(a); return deg ? r * 180 / M_PI : r; }
+        case F_ASIN: { double r = asin(a); return deg ? r * HALF(deg) / M_PI : r; }
+        case F_ACOS: { double r = acos(a); return deg ? r * HALF(deg) / M_PI : r; }
+        case F_ATAN: { double r = atan(a); return deg ? r * HALF(deg) / M_PI : r; }
         case F_SINH: return sinh(a);
         case F_COSH: return cosh(a);
         case F_TANH: return tanh(a);
@@ -628,4 +639,10 @@ bool uses_x(const node_t *n) {
   if (!n) return false;
   if (n->t == N_X) return true;
   return uses_x(n->a) || uses_x(n->b);
+}
+
+bool uses_i(const node_t *n) {
+  if (!n) return false;
+  if (n->t == N_I) return true;
+  return uses_i(n->a) || uses_i(n->b);
 }

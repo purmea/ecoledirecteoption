@@ -8,7 +8,7 @@
 #include "ui.h"
 #include "work.h"
 
-settings_t g_settings = {false, false, 4};
+settings_t g_settings = SETTINGS_DEFAULT;
 extern jmp_buf g_home_jmp;
 
 typedef struct {
@@ -31,39 +31,47 @@ static const app_t APPS[12] = {
     {"Param\xc3\xa8tres", app_parametres},
 };
 #define NAPPS 12
-#define COLS 4
+#define COLS 3
+#define ROWS ((NAPPS + COLS - 1) / COLS)
+#define ROW_H 100                 // hauteur d'une rangée d'applications
+#define HOME_Y (SB_H + 10)        // haut de la première rangée visible
+#define HOME_H (SCR_H - SB_H)     // zone sous la barre d'état
 
-#define HOME_BG RGB(0xf3, 0xf5, 0xf8)
+#define HOME_BG C_WHITE
 
+static int s_top = 0;  // première rangée visible
+
+// Nom de l'application ; celle choisie est sur un rectangle jaune à angles droits
 static void draw_label(int i, int cx, int y, bool s) {
   const char *name = APPS[i].name;
   int w = text_w(name, false);
   int x = cx - w / 2;
-  if (x < 3) x = 3;
-  if (x + w > SCR_W - 3) x = SCR_W - 3 - w;
   if (s) {
-    fill_round(x - 3, y + 50, w + 6, 17, 8, C_ACC);
-    text(name, x, y + 51, false, C_INK, C_ACC);
+    fill(x - 5, y - 2, w + 10, FONT_SH + 4, C_ACC);
+    text(name, x, y, false, C_INK, C_ACC);
   } else {
-    text(name, x, y + 51, false, C_MUTED, HOME_BG);
+    text(name, x, y, false, C_INK, HOME_BG);
   }
 }
 
 static void draw_home(int sel) {
   status_bar("LYRA");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, HOME_BG);
-  int cw = SCR_W / COLS, rh = 72;
-  for (int pass = 0; pass < 2; pass++) {
-    for (int i = 0; i < NAPPS; i++) {
-      bool s = i == sel;
-      if (s != (pass == 1)) continue;  // la case choisie est dessinée en dernier
-      int col = i % COLS, row = i / COLS;
-      int cx = col * cw + cw / 2, y = SB_H + 6 + row * rh;
-      if (s) fill_round(cx - 30, y - 2, 60, 52, 10, C_ACC_L);
-      blit(cx - ICON_W / 2, y + 2, ICON_W, ICON_W, ICONS[i].color, ICONS[i].alpha);
-      draw_label(i, cx, y, s);
-    }
+  ui_clip(0, SB_H, SCR_W, HOME_H);
+  fill(0, SB_H, SCR_W, HOME_H, HOME_BG);
+  int cw = (SCR_W - 8) / COLS;
+  for (int i = 0; i < NAPPS; i++) {
+    int col = i % COLS, row = i / COLS - s_top;
+    int cx = 2 + col * cw + cw / 2, y = HOME_Y + row * ROW_H;
+    if (y >= SCR_H || y + ROW_H <= SB_H) continue;
+    blit(cx - ICON_W / 2, y + 6, ICON_W, ICON_W, ICONS[i].color, ICONS[i].alpha);
+    draw_label(i, cx, y + ICON_W + 16, i == sel);
   }
+  // barre de défilement à droite
+  int th = HOME_H - 24, ty = SB_H + 12;
+  int bh = th * 2 / ROWS, by = ty + (th - bh) * s_top / (ROWS - 2);
+  fill(SCR_W - 5, ty, 2, th, C_LINE);
+  fill(SCR_W - 5, by, 2, bh, C_MUTED);
+  ui_noclip();
 }
 
 // Titre en majuscules (lettres ASCII et accentuées latines)
@@ -104,10 +112,9 @@ void lyra_main(void) {
   if (!started) {
     started = true;
     settings_t s;
-    if (plat_load("reglages", "lyr", &s, sizeof s) == sizeof s) {
-      g_settings = s;
-      plat_set_brightness(s.brightness);
-    }
+    // un fichier d'une version précédente est ignoré (réglages par défaut)
+    if (plat_load("reglages", "lyr", &s, sizeof s) == sizeof s && s.version == LYRA_SETTINGS_V) g_settings = s;
+    plat_set_brightness(g_settings.brightness);
   }
   // Touche maison : on revient ici depuis n'importe quel écran
   if (setjmp(g_home_jmp) == 2) {  // fin demandée (simulateur)
@@ -118,6 +125,10 @@ void lyra_main(void) {
   ui_end_direct();
   ui_noclip();
   for (;;) {
+    // deux rangées entières visibles : on fait défiler pour garder le choix à l'écran
+    int row = sel / COLS;
+    if (row < s_top) s_top = row;
+    if (row > s_top + 1) s_top = row - 1;
     draw_home(sel);
     ev_t e = next_event(-1);
     if (e == K_LEFT) sel = (sel + NAPPS - 1) % NAPPS;

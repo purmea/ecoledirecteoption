@@ -19,8 +19,13 @@ extern "C" {
 
 namespace {
 
-constexpr uint32_t k_dimAfterMs = 45 * 1000;       // baisse la luminosité
-constexpr uint32_t k_sleepAfterMs = 5 * 60 * 1000;  // mise en veille
+// Mise en veille (Paramètres) : 30 s, 1 min, 2 min ou 5 min sans toucher le clavier.
+// La luminosité baisse un peu avant (aux trois quarts du délai).
+uint32_t sleepAfterMs() {
+  static const uint32_t k_ms[4] = {30 * 1000, 60 * 1000, 2 * 60 * 1000, 5 * 60 * 1000};
+  return k_ms[(unsigned)g_settings.sleep < 4 ? g_settings.sleep : 3];
+}
+uint32_t dimAfterMs() { return sleepAfterMs() * 3 / 4; }
 constexpr uint8_t k_brightness[6] = {0, 40, 80, 130, 180, 240};
 
 uint32_t s_lastActivity = 0;
@@ -106,22 +111,61 @@ extern "C" int plat_event(int32_t *timeout_ms) {
       return id;
     }
     // Inactivité : luminosité réduite puis mise en veille
-    if (!s_dimmed && now - s_lastActivity > k_dimAfterMs) {
+    if (!s_dimmed && now - s_lastActivity > dimAfterMs()) {
       Ion::Backlight::setBrightness(k_brightness[1] / 2);
       s_dimmed = true;
     }
-    if (now - s_lastActivity > k_sleepAfterMs && !Ion::USB::isPlugged()) {
+    if (now - s_lastActivity > sleepAfterMs() && !Ion::USB::isPlugged()) {
       suspend();
     }
   }
 }
 
+/* Mode sombre (Paramètres > Accessibilité) : la clarté de chaque point est
+ * inversée en gardant sa teinte (le blanc devient noir, le jaune reste jaune).
+ * La transformation est sa propre inverse : elle s'applique aussi à la lecture. */
+namespace {
+inline uint16_t darkPixel(uint16_t p) {
+  int r = (p >> 11) << 1, g = (p >> 5) & 63, b = (p & 31) << 1;  // sur 6 bits
+  int mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+  int mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+  int k = 63 - mx - mn;
+  r += k;
+  g += k;
+  b += k;
+  return static_cast<uint16_t>(((r >> 1) << 11) | (g << 5) | (b >> 1));
+}
+}  // namespace
+
 extern "C" void plat_pull(int x, int y, int w, int h, uint16_t *pixels) {
   Ion::Display::pullRect(KDRect(x, y, w, h), reinterpret_cast<KDColor *>(pixels));
+  if (g_settings.dark) {
+    for (int i = 0; i < w * h; i++) pixels[i] = darkPixel(pixels[i]);
+  }
 }
 
 extern "C" void plat_push(int x, int y, int w, int h, const uint16_t *pixels) {
-  Ion::Display::pushRect(KDRect(x, y, w, h), reinterpret_cast<const KDColor *>(pixels));
+  if (!g_settings.dark) {
+    Ion::Display::pushRect(KDRect(x, y, w, h), reinterpret_cast<const KDColor *>(pixels));
+    return;
+  }
+  // par morceaux de lignes, dans un petit tampon
+  static uint16_t buf[320];  // une ligne d'écran
+  int rows = w > 0 ? 320 / w : 0;
+  if (rows < 1) return;
+  for (int j = 0; j < h; j += rows) {
+    int n = h - j < rows ? h - j : rows;
+    for (int i = 0; i < w * n; i++) buf[i] = darkPixel(pixels[j * w + i]);
+    Ion::Display::pushRect(KDRect(x, y + j, w, n), reinterpret_cast<const KDColor *>(buf));
+  }
+}
+
+extern "C" const char *plat_info(int which) {
+  switch (which) {
+    case 0: return Ion::softwareVersion();  // système officiel installé
+    case 1: return Ion::serialNumber();
+    default: return Ion::fccId();
+  }
 }
 
 extern "C" void plat_vblank(void) { Ion::Display::waitForVBlank(); }

@@ -57,9 +57,10 @@ static int prec(const node_t *n) {
 }
 
 static bool implicit_ok(const node_t *a, const node_t *b) {
+  while (a->t == N_NEG && a->a) a = a->a;  // « -3i » s'écrit sans ×
   if (a->t != N_NUM) return false;
   switch (b->t) {
-    case N_PI: case N_E: case N_X: case N_ANS: case N_FUNC: case N_SQRT: case N_SEQ: return true;
+    case N_PI: case N_E: case N_X: case N_ANS: case N_FUNC: case N_SQRT: case N_SEQ: case N_I: return true;
     case N_POW: return b->a->t != N_NUM;
     default: return false;
   }
@@ -74,6 +75,7 @@ dnode_t *lay_expr(const node_t *n, arena_t *ar) {
     case N_E: return lay_text("e", ar);
     case N_X: return lay_text(g_expr_seq ? "n" : "x", ar);
     case N_ANS: return lay_text("ans", ar);
+    case N_I: return lay_text("i", ar);
     case N_NEG:
       a = lay_expr(n->a, ar);
       if (prec(n->a) <= 2) a = paren(ar, a);
@@ -170,7 +172,7 @@ dnode_t *lay_num(num_t v, arena_t *ar) {
       }
       return v.n < 0 ? lay_row2(lay_text("-", ar), r, ar) : r;
     case NK_D:
-      fmt_double(v.v, b, 10);
+      fmt_result(v.v, b);
       return tcopy(b, ar);
     default:
       return lay_text(err_text(v.err), ar);

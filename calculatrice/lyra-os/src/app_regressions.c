@@ -125,7 +125,7 @@ static bool polyfit(const double *x, const double *y, int n, int deg, double *co
 }
 
 static double model_eval(int mod, const double *c, double x) {
-  double ang = g_settings.deg ? M_PI / 180 : 1;
+  double ang = g_settings.angle ? M_PI / (g_settings.angle == ANG_GRAD ? 200 : 180) : 1;
   switch (mod) {
     case M_AFF: return c[0] * x + c[1];
     case M_PROP: return c[0] * x;
@@ -258,7 +258,7 @@ static fit_t fit(int mod, const pts_t *p) {
         if (p->x[i] > xmax) xmax = p->x[i];
       }
       double best = INFINITY, bc[4] = {0};
-      double ang = g_settings.deg ? M_PI / 180 : 1;
+      double ang = g_settings.angle ? M_PI / (g_settings.angle == ANG_GRAD ? 200 : 180) : 1;
       for (int per = 1; per <= 8; per++) {
         for (int ph = 0; ph < 4; ph++) {
           double c[4] = {(ymax - ymin) / 2, 2 * M_PI * per / ((xmax - xmin) * 1.0) / ang, ph * M_PI / 2 / ang, mean(p->y, n)};
@@ -294,7 +294,7 @@ static fit_t s_fit[NS];
 
 static uint32_t series_key(int i) {
   const series_t *s = &RS->s[i];
-  uint32_t h = 2166136261u ^ (uint32_t)RS->model[i] ^ (g_settings.deg ? 0x9e3779b9u : 0);
+  uint32_t h = 2166136261u ^ (uint32_t)RS->model[i] ^ ((uint32_t)g_settings.angle * 0x9e3779b9u);
   const unsigned char *b = (const unsigned char *)s->v[0];
   for (int k = 0; k < s->n; k++) {
     for (int c = 0; c < 2; c++) {

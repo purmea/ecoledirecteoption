@@ -66,7 +66,7 @@ static double front(int s) {
   bool was = s_busy;
   s_busy = true;
   int k = m - QS->n0[s], t = QS->type[s];
-  double r = k < 0 ? NAN : k < t ? QS->init[s][k] : eval_d(SN[s], m - t, 0, g_settings.deg);
+  double r = k < 0 ? NAN : k < t ? QS->init[s][k] : eval_d(SN[s], m - t, 0, g_settings.angle);
   s_busy = was;
   WINV(s, m) = r;
   s_st[s] = 2;
@@ -89,7 +89,7 @@ static double term(int s, double mv) {
   if (QS->type[s] == 0) {
     if (s_depth >= 12) return NAN;  // définitions qui se citent sans fin
     s_depth++;
-    double r = eval_d(SN[s], m, 0, g_settings.deg);
+    double r = eval_d(SN[s], m, 0, g_settings.angle);
     s_depth--;
     return r;
   }

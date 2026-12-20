@@ -9,7 +9,7 @@
   fixe : 10x18 et 7x14 pixels, 16 niveaux de gris. Les rares caractères absents
   sont pris dans DejaVu Sans Mono (ressources/LICENCE-DejaVu.txt) ;
   « ᴇ » (notation scientifique) est dessiné à partir d'un E réduit.
-- Icônes : ressources/icones/*.png (44x44, dessins originaux de Lyra).
+- Icônes : ressources/icones/*.png (56x56, dessins originaux de Lyra).
 """
 import os
 import sys
@@ -112,7 +112,7 @@ def main():
     noms = ['calculs', 'grapheur', 'python', 'statistiques', 'probabilites', 'inference',
             'equations', 'suites', 'regressions', 'elements', 'finance', 'parametres']
     out = ['// Généré par outils/generer_ressources.py : ne pas modifier à la main.',
-           '// Icônes originales de Lyra (44x44), couleur RGB565 et opacité.', '#include "res.h"', '']
+           '// Icônes originales de Lyra (56x56), couleur RGB565 et opacité.', '#include "res.h"', '']
     for n in noms:
         im = Image.open(os.path.join(RACINE, 'ressources', 'icones', n + '.png')).convert('RGBA')
         assert im.size == (ICON_W, ICON_W), (n, im.size)
@@ -135,7 +135,7 @@ def main():
     print('police : %d caractères ; icônes : %d' % (len(cps), len(noms)))
 
 
-ICON_W = 44
+ICON_W = 56
 
 if __name__ == '__main__':
     main()

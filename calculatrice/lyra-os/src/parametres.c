@@ -1,78 +1,200 @@
-// Lyra : application Paramètres.
+// Lyra : application Paramètres (mêmes rubriques que le système de base, sans mode examen).
 #include "compat.h"
 #include "lyra.h"
 #include "plat.h"
 #include "ui.h"
 
-#define N 4
+#define LYRA_VERSION "1.1"
 
-static void draw(int sel) {
-  status_bar("PARAME" "\xcc\x80" "TRES");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
-  static const char *const lum[6] = {"", "1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"};
-  const char *labels[N] = {"Unit\xc3\xa9 d'angle", "Format r\xc3\xa9sultat", "Luminosit\xc3\xa9", "\xc3\x80 propos"};
-  const char *values[N] = {g_settings.deg ? "Degr\xc3\xa9s" : "Radians",
-                           g_settings.decimal ? "D\xc3\xa9" "cimal" : "Exact et d\xc3\xa9" "cimal",
-                           lum[g_settings.brightness], ""};
-  int y = SB_H + 10, rh = 30;
-  fill_round(6, y - 1, SCR_W - 12, N * rh + 2, 6, C_LINE);
-  for (int i = 0; i < N; i++, y += rh) {
-    bool s = i == sel;
-    color_t bg = s ? C_ACC_L : C_WHITE;
-    fill(7, y, SCR_W - 14, rh - 1, bg);
-    if (s) fill(7, y, 3, rh - 1, C_ACC);
-    text(labels[i], 16, y + 6, true, C_INK, bg);
-    text_right(values[i], SCR_W - 26, y + 8, false, s ? C_ACC_D : C_MUTED, bg);
-    text(">", SCR_W - 20, y + 6, true, C_CORAL, bg);
+enum {
+  R_ANGLE, R_DISPLAY, R_EDITION, R_COMPLEX, R_BRIGHT, R_SLEEP, R_ACCESS, R_PYFONT,
+  R_LANG, R_COUNTRY, R_ABOUT, R_RESET, NROWS
+};
+
+static const char *const LABELS[NROWS] = {
+    "Unit" E_AIGU " d'angle", "Format r" E_AIGU "sultat", "Format " E_AIGU "criture",
+    "Forme complexe", "Luminosit" E_AIGU, "Mise en veille", "Accessibilit" E_AIGU,
+    "Police Python", "Langue", "Pays", A_GRAVE_MAJ " propos", "Restaurer la calculatrice"};
+
+static const char *const ANGLES[3] = {"Radians", "Degr" E_AIGU "s", "Grades"};
+static const char *const DISPLAYS[3] = {"D" E_AIGU "cimal", "Scientifique", "Ing" E_AIGU "nieur"};
+static const char *const EDITIONS[2] = {"Naturelle", "En ligne"};
+static const char *const COMPLEXES[3] = {"R" E_AIGU "el", "Alg" E_AIGU "brique", "Exponentielle"};
+static const char *const SLEEPS[4] = {"30 secondes", "1 minute", "2 minutes", "5 minutes"};
+static const char *const PYFONTS[2] = {"Grande", "Petite"};
+static const char *const COUNTRIES[] = {
+    "France", "Belgique", "Suisse", "Luxembourg", "Canada", "Maroc", "Alg" E_AIGU "rie",
+    "Tunisie", "S" E_AIGU "n" E_AIGU "gal", "C" "\xc3\xb4" "te d'Ivoire", "Autre pays"};
+#define NCOUNTRIES ((int)(sizeof COUNTRIES / sizeof COUNTRIES[0]))
+
+#define ROW_H 26
+#define LIST_Y (SB_H + 8)
+#define VISIBLE 8
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+static const char *value(int r, char *b) {
+  switch (r) {
+    case R_ANGLE: return ANGLES[clampi(g_settings.angle, 0, 2)];
+    case R_DISPLAY: return DISPLAYS[clampi(g_settings.display, 0, 2)];
+    case R_EDITION: return EDITIONS[g_settings.linear ? 1 : 0];
+    case R_COMPLEX: return COMPLEXES[clampi(g_settings.complex, 0, 2)];
+    case R_BRIGHT: snprintf(b, 16, "%d / 5", g_settings.brightness); return b;
+    case R_SLEEP: return SLEEPS[clampi(g_settings.sleep, 0, 3)];
+    case R_ACCESS: return g_settings.dark ? "Mode sombre" : "";
+    case R_PYFONT: return PYFONTS[g_settings.py_small ? 1 : 0];
+    case R_LANG: return "Fran" "\xc3\xa7" "ais";
+    case R_COUNTRY: return COUNTRIES[clampi(g_settings.country, 0, NCOUNTRIES - 1)];
+    default: return "";
   }
 }
 
-static void about(void) {
-  status_bar("\xc3\x80 PROPOS");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
-  int y = SB_H + 14;
-  text("Lyra", 16, y, true, C_INK, C_WHITE);
-  text("Syst\xc3\xa8me original et non officiel", 16, y + 24, false, C_MUTED, C_WHITE);
-  text("pour calculatrice NumWorks", 16, y + 38, false, C_MUTED, C_WHITE);
-  text("Calculs : fractions, racines et \xcf\x80 exacts", 16, y + 62, false, C_INK, C_WHITE);
-  text("Grapheur : 4 fonctions, z\xc3\xa9ros, extremums,", 16, y + 80, false, C_INK, C_WHITE);
-  text("tableau de valeurs", 16, y + 96, false, C_INK, C_WHITE);
-  text("Police : JetBrains Mono (SIL OFL 1.1)", 16, y + 120, false, C_MUTED, C_WHITE);
-  text("Pas de mode examen. Pour retrouver le", 16, y + 144, false, C_MUTED, C_WHITE);
-  text("syst\xc3\xa8me officiel : bouton RESET au dos.", 16, y + 158, false, C_MUTED, C_WHITE);
-  text("Retour : revenir", 16, SCR_H - 22, false, C_ACC_D, C_WHITE);
+static void draw(int sel, int top) {
+  status_bar("PARAM" E_MAJ_GRAVE "TRES");
+  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
+  int y = LIST_Y;
+  fill(6, y - 1, SCR_W - 12, VISIBLE * ROW_H + 1, C_LINE);
+  char b[24];
+  for (int k = 0; k < VISIBLE && top + k < NROWS; k++, y += ROW_H) {
+    int i = top + k;
+    bool s = i == sel;
+    color_t bg = s ? C_ACC_L : C_WHITE;
+    fill(7, y, SCR_W - 14, ROW_H - 1, bg);
+    if (s) fill(7, y, 3, ROW_H - 1, C_ACC);
+    text(LABELS[i], 16, y + 6, false, C_INK, bg);
+    text_right(value(i, b), SCR_W - 28, y + 6, false, s ? C_ACC_D : C_MUTED, bg);
+    text(">", SCR_W - 20, y + 6, false, C_CORAL, bg);
+  }
+  // barre de défilement
+  int h = VISIBLE * ROW_H, bh = h * VISIBLE / NROWS;
+  fill(SCR_W - 4, LIST_Y, 2, h, C_LINE);
+  fill(SCR_W - 4, LIST_Y + (h - bh) * top / (NROWS - VISIBLE), 2, bh, C_MUTED);
+}
+
+static void wait_back(void) {
   for (;;) {
     ev_t e = next_event(-1);
     if (e == K_BACK || e == K_OK || e == K_EXE || e == K_LEFT) return;
   }
 }
 
+static void about(void) {
+  status_bar(A_GRAVE_MAJ " PROPOS");
+  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
+  const char *labels[5] = {"Nom", "Version de Lyra", "Syst" E_GRAVE "me officiel", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
+  const char *values[5] = {"Lyra", LYRA_VERSION, plat_info(0), plat_info(1), plat_info(2)};
+  int y = SB_H + 10;
+  fill(6, y - 1, SCR_W - 12, 5 * ROW_H + 1, C_LINE);
+  for (int i = 0; i < 5; i++, y += ROW_H) {
+    fill(7, y, SCR_W - 14, ROW_H - 1, C_WHITE);
+    text(labels[i], 16, y + 6, false, C_INK, C_WHITE);
+    text_right(values[i], SCR_W - 16, y + 6, false, C_MUTED, C_WHITE);
+  }
+  y += 10;
+  text("Syst" E_GRAVE "me original et non officiel.", 12, y, false, C_MUTED, C_BG2);
+  text("Police : JetBrains Mono (SIL OFL 1.1)", 12, y + 16, false, C_MUTED, C_BG2);
+  text("MicroPython (licence MIT)", 12, y + 32, false, C_MUTED, C_BG2);
+  text("Retour au syst" E_GRAVE "me officiel : RESET au dos.", 12, y + 48, false, C_MUTED, C_BG2);
+  wait_back();
+}
+
+// Efface toutes les données de Lyra (calculs, fonctions, listes, scripts…)
+static void reset_all(void) {
+  static const char *const items[2] = {"Annuler", "Tout effacer"};
+  if (menu("Toutes les donn" E_AIGU "es seront effac" E_AIGU "es", items, 2, 0) != 1) return;
+  static const char *const exts[2] = {"lyr", "py"};
+  for (int k = 0; k < 2; k++) {
+    char name[64];
+    while (plat_count(exts[k]) > 0 && plat_name_at(exts[k], 0, name, sizeof name)) {
+      if (!plat_remove(name, exts[k])) break;
+    }
+  }
+  settings_t d = SETTINGS_DEFAULT;
+  g_settings = d;
+  plat_set_brightness(g_settings.brightness);
+}
+
+static void digits_menu(void) {
+  static const char *const items[14] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"};
+  int c = menu("Chiffres significatifs", items, 14, clampi(g_settings.digits, 1, 14) - 1);
+  if (c >= 0) g_settings.digits = c + 1;
+}
+
+static void display_menu(void) {
+  char last[40];
+  snprintf(last, sizeof last, "Chiffres significatifs : %d", g_settings.digits);
+  const char *items[4] = {DISPLAYS[0], DISPLAYS[1], DISPLAYS[2], last};
+  int c = menu("Format r" E_AIGU "sultat", items, 4, clampi(g_settings.display, 0, 2));
+  if (c == 3) digits_menu();
+  else if (c >= 0) g_settings.display = c;
+}
+
+static void choose(int r) {
+  int c;
+  switch (r) {
+    case R_ANGLE:
+      c = menu(LABELS[r], ANGLES, 3, clampi(g_settings.angle, 0, 2));
+      if (c >= 0) g_settings.angle = c;
+      break;
+    case R_DISPLAY: display_menu(); break;
+    case R_EDITION:
+      c = menu(LABELS[r], EDITIONS, 2, g_settings.linear ? 1 : 0);
+      if (c >= 0) g_settings.linear = c == 1;
+      break;
+    case R_COMPLEX: {
+      static const char *const items[3] = {"R" E_AIGU "el", "Alg" E_AIGU "brique   a+ib", "Exponentielle   re^(i\xce\xb8)"};
+      c = menu(LABELS[r], items, 3, clampi(g_settings.complex, 0, 2));
+      if (c >= 0) g_settings.complex = c;
+      break;
+    }
+    case R_BRIGHT: {
+      static const char *const items[5] = {"1 (faible)", "2", "3", "4", "5 (forte)"};
+      c = menu(LABELS[r], items, 5, g_settings.brightness - 1);
+      if (c >= 0) plat_set_brightness(c + 1);
+      break;
+    }
+    case R_SLEEP:
+      c = menu(LABELS[r], SLEEPS, 4, clampi(g_settings.sleep, 0, 3));
+      if (c >= 0) g_settings.sleep = c;
+      break;
+    case R_ACCESS: {
+      const char *items[1] = {g_settings.dark ? "Mode sombre : activ" E_AIGU : "Mode sombre : d" E_AIGU "sactiv" E_AIGU};
+      c = menu(LABELS[r], items, 1, 0);
+      if (c == 0) g_settings.dark = !g_settings.dark;
+      ui_refresh_screen();
+      break;
+    }
+    case R_PYFONT:
+      c = menu(LABELS[r], PYFONTS, 2, g_settings.py_small ? 1 : 0);
+      if (c >= 0) g_settings.py_small = c == 1;
+      break;
+    case R_LANG: {
+      static const char *const items[1] = {"Fran" "\xc3\xa7" "ais"};
+      menu(LABELS[r], items, 1, 0);
+      break;
+    }
+    case R_COUNTRY:
+      c = menu(LABELS[r], COUNTRIES, NCOUNTRIES, clampi(g_settings.country, 0, NCOUNTRIES - 1));
+      if (c >= 0) g_settings.country = c;
+      break;
+    case R_ABOUT: about(); break;
+    case R_RESET: reset_all(); break;
+  }
+}
+
 void app_parametres(void) {
-  int sel = 0;
-  draw(sel);
+  int sel = 0, top = 0;
   for (;;) {
+    if (sel < top) top = sel;
+    if (sel >= top + VISIBLE) top = sel - VISIBLE + 1;
+    draw(sel, top);
     ev_t e = next_event(-1);
-    if (e == K_UP && sel > 0) sel--;
-    else if (e == K_DOWN && sel < N - 1) sel++;
+    if (e == K_UP) sel = sel > 0 ? sel - 1 : NROWS - 1;
+    else if (e == K_DOWN) sel = sel < NROWS - 1 ? sel + 1 : 0;
     else if (e == K_BACK) return;
     else if (e == K_OK || e == K_EXE || e == K_RIGHT) {
-      if (sel == 0) {
-        static const char *const items[] = {"Radians", "Degre" "\xcc\x81" "s"};
-        int c = menu("Unite" "\xcc\x81" " d'angle", items, 2, g_settings.deg ? 1 : 0);
-        if (c >= 0) g_settings.deg = c == 1;
-      } else if (sel == 1) {
-        static const char *const items[] = {"Exact et de" "\xcc\x81" "cimal", "De" "\xcc\x81" "cimal"};
-        int c = menu("Format re" "\xcc\x81" "sultat", items, 2, g_settings.decimal ? 1 : 0);
-        if (c >= 0) g_settings.decimal = c == 1;
-      } else if (sel == 2) {
-        static const char *const items[] = {"1 (faible)", "2", "3", "4", "5 (forte)"};
-        int c = menu("Luminosit\xc3\xa9", items, 5, g_settings.brightness - 1);
-        if (c >= 0) plat_set_brightness(c + 1);
-      } else {
-        about();
-      }
+      choose(sel);
       plat_save("reglages", "lyr", &g_settings, sizeof g_settings);
     }
-    draw(sel);
   }
 }

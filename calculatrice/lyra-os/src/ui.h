@@ -38,6 +38,8 @@ typedef uint16_t color_t;
 #define E_MAJ_AIGU "\xc3\x89"
 #define A_GRAVE "\xc3\xa0"
 #define E_ACIRC "\xc3\xaa"
+#define A_GRAVE_MAJ "\xc3\x80"
+#define E_MAJ_GRAVE "\xc3\x88"
 
 #define FONT_LW 10
 #define FONT_LH 18

@@ -69,7 +69,7 @@ static const keymap_t KEYS[] = {
     {K_PI, "\xcf\x80"}, {K_EXP, "e^("}, {K_LN, "ln("}, {K_LOG, "log("},
     {K_SINE, "sin("}, {K_COSINE, "cos("}, {K_TANGENT, "tan("},
     {K_ARCSINE, "asin("}, {K_ARCCOSINE, "acos("}, {K_ARCTANGENT, "atan("},
-    {K_EE, "\xe1\xb4\x87"}, {K_ANS, "ans"}, {K_COMMA, ","},
+    {K_EE, "\xe1\xb4\x87"}, {K_ANS, "ans"}, {K_COMMA, ","}, {K_IMAGINARY, "i"},
     {K_XNT, "x"}, {K_EXCLAMATION, "!"}, {K_SPACE, " "}, {K_EQUAL, "="},
     {K_LOWER_A, "a"}, {K_LOWER_B, "b"}, {K_LOWER_C, "c"}, {K_LOWER_D, "d"},
     {K_LOWER_E, "e"}, {K_LOWER_F, "f"}, {K_LOWER_G, "g"}, {K_LOWER_H, "h"},
