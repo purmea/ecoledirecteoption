@@ -28,6 +28,8 @@ typedef uint16_t color_t;
 #define C_BG2 RGB(0xf7, 0xf9, 0xfa)
 #define C_SEL RGB(0xd4, 0xd7, 0xe0)
 #define C_DARKG RGB(0x33, 0x33, 0x33)
+#define C_GRAYT RGB(0x7a, 0x7a, 0x7a)  // valeurs et titres secondaires
+#define C_GRAYB RGB(0xa7, 0xa7, 0xa7)  // bordure des menus
 #define C_WHITE RGB(0xff, 0xff, 0xff)
 #define C_CORAL RGB(0xe8, 0x60, 0x4c)
 #define C_INDIGO RGB(0x4c, 0x55, 0xc9)
@@ -90,6 +92,8 @@ void ui_end_direct(void);  // retour à l'image de l'écran (à redessiner)
 
 // Menu déroulant bloquant : renvoie l'indice choisi ou -1
 int menu(const char *title, const char *const *items, int n, int sel);
+extern bool g_menu_sub;  // le prochain menu ouvre des sous-menus (flèches)
+void chevron_draw(int x, int cy);
 // Message bref en bas de l'écran
 void toast(const char *msg);
 int alert(const char *msg, const char *const *btns, int n, int sel);

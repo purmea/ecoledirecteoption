@@ -191,6 +191,7 @@ static const char *toolbox(void) {
   int nc = (int)(sizeof CATS / sizeof CATS[0]);
   for (int i = 0; i < nc; i++) names[i] = CATS[i].name;
   for (;;) {
+    g_menu_sub = true;
     int c = menu("Outils Python", names, nc, cat);
     if (c < 0) return NULL;
     cat = c;

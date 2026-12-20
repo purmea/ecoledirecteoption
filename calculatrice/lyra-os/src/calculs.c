@@ -281,6 +281,7 @@ static const struct { const char *name; const tool_t *t; int n; } CATS[] = {
 static void unit_menu(void) {
   char lines[16][40];
   const char *items[16];
+  g_menu_sub = true;
   int ci = menu("Unit" E_AIGU "s", UNIT_CATS, UNIT_NCATS, 0);
   if (ci < 0) return;
   int idx[16], n = 0;
@@ -306,6 +307,7 @@ static void toolbox(void) {
   const char *names[TN(CATS)];
   for (int i = 0; i < TN(CATS); i++) names[i] = CATS[i].name;
   static int last = 0;
+  g_menu_sub = true;
   int k = menu("Outils", names, TN(CATS), last);
   if (k < 0) return;
   last = k;

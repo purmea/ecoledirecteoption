@@ -497,46 +497,67 @@ typedef struct {
   const char *title;
   const char *const *items;
   int n, sel, top, rows, x, y, w, h;
+  bool sub;
 } menu_t;
+
+#define MENU_RH 28
+#define MENU_TH 22
+
+/* Petite flèche jaune (rubrique avec suite). */
+void chevron_draw(int x, int cy) {
+  for (int k = 0; k < 5; k++) fill(x + k, cy - 4 + k, 1, 9 - 2 * k, C_ACC);
+}
 
 static void menu_draw(void *ctx) {
   const menu_t *m = ctx;
-  const int rowh = 22;
-  fill(m->x + 2, m->y + 2, m->w - 4, m->h - 6, C_WHITE);
-  text(m->title, m->x + 10, m->y + 4, false, C_ACC_D, C_WHITE);
-  fill(m->x, m->y + 21, m->w, 1, C_LINE);
+  fill(m->x, m->y, m->w, MENU_TH, C_BG2);
+  text(m->title, m->x + 10, m->y + (MENU_TH - FONT_SH) / 2, false, C_GRAYT, C_BG2);
+  fill(m->x, m->y + MENU_TH - 1, m->w, 1, C_LINE);
   for (int r = 0; r < m->rows; r++) {
-    int i = m->top + r, ry = m->y + 22 + r * rowh;
-    color_t bg = i == m->sel ? C_ACC_L : C_WHITE;
-    fill(m->x + 2, ry, m->w - 4, rowh, bg);
-    if (i == m->sel) fill(m->x + 2, ry, 3, rowh, C_ACC);
-    text(m->items[i], m->x + 12, ry + 4, false, C_INK, bg);
+    int i = m->top + r, ry = m->y + MENU_TH + r * MENU_RH;
+    color_t bg = i == m->sel ? C_SEL : C_WHITE;
+    fill(m->x, ry, m->w, MENU_RH - 1, bg);
+    fill(m->x, ry + MENU_RH - 1, m->w, 1, C_LINE);
+    ui_clip(m->x, ry, m->w - (m->sub ? 22 : 6), MENU_RH);
+    // « modèle   description » : modèle en grand, description en petit gris
+    const char *it = m->items[i], *sp = strstr(it, "  ");
+    if (sp) {
+      char b[48];
+      int k = (int)(sp - it) < 47 ? (int)(sp - it) : 47;
+      memcpy(b, it, k);
+      b[k] = 0;
+      while (*sp == ' ') sp++;
+      text(b, m->x + 10, ry + (MENU_RH - 1 - FONT_LH) / 2, true, C_INK, bg);
+      text_right(sp, m->x + m->w - (m->sub ? 24 : 10), ry + (MENU_RH - 1 - FONT_SH) / 2, false, C_GRAYT, bg);
+    } else {
+      text(it, m->x + 10, ry + (MENU_RH - 1 - FONT_LH) / 2, true, C_INK, bg);
+    }
+    ui_clip(m->x, m->y, m->w, m->h);
+    if (m->sub) chevron_draw(m->x + m->w - 14, ry + MENU_RH / 2);
   }
-  if (m->top > 0) text_right("^", m->x + m->w - 6, m->y + 4, false, C_MUTED, C_WHITE);
-  if (m->top + m->rows < m->n) text_right("v", m->x + m->w - 6, m->y + m->h - 16, false, C_MUTED, C_WHITE);
+  ui_noclip();
+  // barre de défilement
+  if (m->n > m->rows) {
+    int h = m->rows * MENU_RH, bh = h * m->rows / m->n;
+    if (bh < 8) bh = 8;
+    int by = m->y + MENU_TH + (h - bh) * m->top / (m->n - m->rows);
+    fill(m->x + m->w - 3, by, 2, bh, C_ACC);
+  }
 }
 
+bool g_menu_sub;
+
 int menu(const char *title, const char *const *items, int n, int sel) {
-  const int rowh = 22, maxrows = 8;
-  menu_t m = {title, items, n, sel, 0, n < maxrows ? n : maxrows, 0, 0, 220, 0};
-  for (int i = 0; i < n; i++) {
-    int iw = text_w(items[i], false) + 24;
-    if (iw > m.w) m.w = iw;
-  }
-  int tw = text_w(title, false) + 40;
-  if (tw > m.w) m.w = tw;
-  if (m.w > SCR_W - 16) m.w = SCR_W - 16;
-  m.h = 22 + m.rows * rowh + 4;
-  m.x = (SCR_W - m.w) / 2;
-  m.y = SB_H + (SCR_H - SB_H - m.h) / 2;
-  fill_round(m.x - 1, m.y - 1, m.w + 2, m.h + 2, 7, C_AXIS);
-  fill_round(m.x, m.y, m.w, m.h, 6, C_WHITE);
-  fill(m.x, m.y + 21, m.w, 1, C_LINE);
+  bool sub = g_menu_sub;
+  g_menu_sub = false;
+  int maxrows = (SCR_H - SB_H - 12 - MENU_TH) / MENU_RH;
+  menu_t m = {title, items, n, sel < 0 ? 0 : sel, 0, n < maxrows ? n : maxrows, 8, SB_H + 6, SCR_W - 16, 0, sub};
+  m.h = MENU_TH + m.rows * MENU_RH;
+  fill(m.x - 1, m.y - 1, m.w + 2, m.h + 2, C_GRAYB);
   for (;;) {
     if (m.sel < m.top) m.top = m.sel;
     if (m.sel >= m.top + m.rows) m.top = m.sel - m.rows + 1;
-    // les lignes seules sont redessinées (coins arrondis gardés)
-    ui_area(m.x + 2, m.y + 2, m.w - 4, m.h - 6, menu_draw, &m);
+    ui_area(m.x, m.y, m.w, m.h, menu_draw, &m);
     ev_t e = next_event(-1);
     if (e == K_UP) m.sel = m.sel > 0 ? m.sel - 1 : n - 1;
     else if (e == K_DOWN) m.sel = m.sel < n - 1 ? m.sel + 1 : 0;

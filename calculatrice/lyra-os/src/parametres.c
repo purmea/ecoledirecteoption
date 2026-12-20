@@ -28,6 +28,7 @@ static const char *const COUNTRIES[] = {
 #define ROW_H 34
 #define MARGIN 10
 #define GAP 14
+#define GAP2 3
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -39,15 +40,12 @@ typedef struct {
   const char *(*value)(int i, char *b);
   int n, gap, check, slider;
   bool chevron;
+  int gap2;  // second groupe (petit espace), -1 sinon
 } list_t;
 
 static int row_y(const list_t *L, int i) {
-  return MARGIN + i * ROW_H + (L->gap >= 0 && i > L->gap ? GAP : 0);
-}
-
-static void chevron(int x, int cy, color_t bg) {
-  for (int k = 0; k < 4; k++) fill(x + k, cy - 3 + k, 1, 7 - 2 * k, C_ACC);
-  (void)bg;
+  return MARGIN + i * ROW_H + (L->gap >= 0 && i > L->gap ? GAP : 0) +
+         (L->gap2 >= 0 && i > L->gap2 ? GAP2 : 0);
 }
 
 static void draw_list(const list_t *L, int sel, int *scroll) {
@@ -66,7 +64,7 @@ static void draw_list(const list_t *L, int sel, int *scroll) {
     if (y + ROW_H < SB_H || y > SCR_H) continue;
     bool s = i == sel;
     color_t bg = s ? C_SEL : C_WHITE;
-    bool first = i == 0 || (L->gap >= 0 && i == L->gap + 1);
+    bool first = i == 0 || (L->gap >= 0 && i == L->gap + 1) || (L->gap2 >= 0 && i == L->gap2 + 1);
     if (first) fill(MARGIN, y - 1, SCR_W - 2 * MARGIN, 1, C_LINE);
     fill(MARGIN, y, 1, ROW_H, C_LINE);
     fill(SCR_W - MARGIN - 1, y, 1, ROW_H, C_LINE);
@@ -75,9 +73,9 @@ static void draw_list(const list_t *L, int sel, int *scroll) {
     int ty = y + (ROW_H - 1 - FONT_LH) / 2;
     text(L->labels[i], MARGIN + 10, ty, true, C_INK, bg);
     int rx = SCR_W - MARGIN - 10;
-    if (L->chevron && i != L->slider) {
-      chevron(rx - 4, y + ROW_H / 2, bg);
-      rx -= 12;
+    if (L->chevron && i != L->slider && !(L->gap2 >= 0 && i > L->gap2)) {
+      chevron_draw(rx - 5, y + ROW_H / 2);
+      rx -= 13;
     }
     if (i == L->slider) {
       int bw = 90, bx = rx - bw, by = y + ROW_H / 2 - 2;
@@ -88,11 +86,11 @@ static void draw_list(const list_t *L, int sel, int *scroll) {
       continue;
     }
     if (i == L->check) {
-      text("\xe2\x9c\x93", rx - FONT_SW, y + (ROW_H - 1 - FONT_SH) / 2, false, C_DARKG, bg);
+      text("\xe2\x9c\x93", rx - FONT_SW, y + (ROW_H - 1 - FONT_SH) / 2, false, C_GRAYT, bg);
       continue;
     }
     const char *v = L->value ? L->value(i, b) : "";
-    if (*v) text_right(v, rx, y + (ROW_H - 1 - FONT_SH) / 2, false, C_DARKG, bg);
+    if (*v) text_right(v, rx, y + (ROW_H - 1 - FONT_SH) / 2, false, C_GRAYT, bg);
   }
   ui_noclip();
 }
@@ -115,7 +113,7 @@ static const char *value(int r, char *b) {
 
 static void draw(int sel, int *scroll) {
   status_bar("PARAM" E_MAJ_GRAVE "TRES");
-  list_t L = {LABELS, value, NROWS, R_COMPLEX, -1, R_BRIGHT, true};
+  list_t L = {LABELS, value, NROWS, R_COMPLEX, -1, R_BRIGHT, true, R_ABOUT};
   draw_list(&L, sel, scroll);
 }
 
@@ -126,7 +124,7 @@ static int page(const char *title, const char *const *items, int n, int cur) {
   int sel = cur >= 0 && cur < n ? cur : 0, scroll = 0;
   for (;;) {
     status_bar("PARAM" E_MAJ_GRAVE "TRES");
-    list_t L = {items, 0, n, -1, cur, -1, true};
+    list_t L = {items, 0, n, -1, cur, -1, true, -1};
     draw_list(&L, sel, &scroll);
     ev_t e = next_event(-1);
     if (e == K_UP && sel > 0) sel--;
@@ -146,7 +144,7 @@ static void about(void) {
   int sel = 0, scroll = 0;
   for (;;) {
     status_bar("PARAM" E_MAJ_GRAVE "TRES");
-    list_t L = {labels, about_value, 3, -1, -1, -1, false};
+    list_t L = {labels, about_value, 3, -1, -1, -1, false, -1};
     draw_list(&L, sel, &scroll);
     ev_t e = next_event(-1);
     if (e == K_UP && sel > 0) sel--;

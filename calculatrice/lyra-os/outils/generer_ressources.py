@@ -90,7 +90,8 @@ def main():
         glyphes = [rendre(c, (f, petit, POLICE), sec, w, h, base) for c in cps]
         octets = []
         for g in glyphes:
-            px4 = [v >> 4 for v in g.getdata()]
+            # contour un peu affiné : le trait paraît moins gras sur l'écran
+            px4 = [int(255 * (v / 255) ** 1.45 + 0.5) >> 4 for v in g.getdata()]
             if len(px4) % 2:
                 px4.append(0)
             octets += [(px4[i] << 4) | px4[i + 1] for i in range(0, len(px4), 2)]

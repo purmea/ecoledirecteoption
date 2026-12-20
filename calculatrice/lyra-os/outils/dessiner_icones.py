@@ -35,6 +35,7 @@ ORANGE = (254, 135, 31)
 VERT = (80, 193, 2)
 MAGENTA = (255, 5, 136)
 CLAIR = (236, 236, 236)
+GRIS = (112, 112, 112)  # fond gris des icônes Statistiques, Probabilités, Éléments, Paramètres
 CLAIR_2 = (217, 217, 217)
 BLANC = (255, 255, 255)
 ENCRE = (51, 51, 51)
@@ -142,7 +143,7 @@ def python():
 
 
 def statistiques():
-    im, d = fond((120, 120, 120))
+    im, d = fond(GRIS)
     # trois barres blanches, chacune avec un triangle gris clair
     for x0, h in ((8, 16), (21.5, 30), (35, 21)):
         rect(d, x0, 46 - h, x0 + 13, 46, BLANC)
@@ -155,12 +156,12 @@ def cloche(x, mu, sigma):
 
 
 def probabilites():
-    im, d = fond(ARDOISE)
+    im, d = fond(GRIS)
     base, haut = 45, 33
     gauche = [(8, base)] + [(x / 2, base - haut * cloche(x / 2, 27, 7)) for x in range(16, 55)] + [(27, base)]
     droite = [(27, base)] + [(x / 2, base - haut * cloche(x / 2, 27, 7)) for x in range(54, 97)] + [(48, base)]
     d.polygon([(u(x), u(y)) for x, y in gauche], fill=JAUNE)
-    d.polygon([(u(x), u(y)) for x, y in droite], fill=BLEU)
+    d.polygon([(u(x), u(y)) for x, y in droite], fill=BLANC)
     return fin(im)
 
 
@@ -199,7 +200,7 @@ def regressions():
 
 
 def elements():
-    im, d = fond((112, 112, 112))
+    im, d = fond(GRIS)
     cx, cy = 28, 28
     couche = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     for ang in (0, 60, 120):
@@ -249,11 +250,11 @@ def finance():
 
 
 def parametres():
-    im, d = fond(CLAIR)
+    im, d = fond(GRIS)
+    # trois réglettes blanches, chacune avec un bouton blanc
     for y, x in ((15, 19), (28, 37), (41, 25)):
-        rect(d, 9, y - 1.2, 47, y + 1.2, ARDOISE_2)
-        rect(d, 9, y - 1.2, x, y + 1.2, ARDOISE)
-        disque(d, x, y, 5, JAUNE)
+        rect(d, 9, y - 1.2, 47, y + 1.2, BLANC)
+        disque(d, x, y, 5, BLANC)
     return fin(im)
 
 
