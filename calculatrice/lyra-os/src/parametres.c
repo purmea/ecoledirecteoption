@@ -50,28 +50,27 @@ static const char *value(int r, char *b) {
 
 static void draw(int sel, int top) {
   status_bar("PARAM" E_MAJ_GRAVE "TRES");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
+  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
   int y = LIST_Y;
   fill(6, y - 1, SCR_W - 12, VISIBLE * ROW_H + 1, C_LINE);
   char b[24];
   for (int k = 0; k < VISIBLE && top + k < NROWS; k++, y += ROW_H) {
     int i = top + k;
     bool s = i == sel;
-    color_t bg = s ? C_ACC_L : C_WHITE;
+    color_t bg = s ? C_ACC : C_WHITE;
     fill(7, y, SCR_W - 14, ROW_H - 1, bg);
-    if (s) fill(7, y, 3, ROW_H - 1, C_ACC);
-    text(LABELS[i], 16, y + 6, false, C_INK, bg);
+        text(LABELS[i], 16, y + 6, false, C_INK, bg);
     if (i == R_BRIGHT) {
       // curseur : flèches gauche et droite
       int bx = SCR_W - 132, bw = 110, by = y + ROW_H / 2 - 2;
       int k = clampi(g_settings.brightness, 1, 10) * bw / 10;
-      fill(bx, by, bw, 4, C_LINE);
-      fill(bx, by, k, 4, C_ACC);
-      fill_round(bx + k - 6, by - 5, 12, 14, 6, s ? C_ACC_D : C_MUTED);
+      fill(bx, by, bw, 4, s ? C_WHITE : C_LINE);
+      fill(bx, by, k, 4, s ? C_INK : C_ACC);
+      fill_round(bx + k - 6, by - 5, 12, 14, 6, s ? C_INK : C_MUTED);
       continue;
     }
-    text_right(value(i, b), SCR_W - 28, y + 6, false, s ? C_ACC_D : C_MUTED, bg);
-    text(">", SCR_W - 20, y + 6, false, C_CORAL, bg);
+    text_right(value(i, b), SCR_W - 28, y + 6, false, s ? C_INK : C_MUTED, bg);
+    text(">", SCR_W - 20, y + 6, false, s ? C_INK : C_MUTED, bg);
   }
   // barre de défilement
   int h = VISIBLE * ROW_H, bh = h * VISIBLE / NROWS;
@@ -90,18 +89,17 @@ static int page(const char *title, const char *const *items, int n, int cur) {
     if (sel < top) top = sel;
     if (sel >= top + PAGE_VISIBLE) top = sel - PAGE_VISIBLE + 1;
     status_bar("PARAM" E_MAJ_GRAVE "TRES");
-    fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
-    text(title, 12, SB_H + 6, false, C_MUTED, C_BG2);
+    fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
+    text(title, 12, SB_H + 6, false, C_MUTED, C_WHITE);
     int vis = n < PAGE_VISIBLE ? n : PAGE_VISIBLE, y = PAGE_Y;
     fill(6, y - 1, SCR_W - 12, vis * ROW_H + 1, C_LINE);
     for (int k = 0; k < vis; k++, y += ROW_H) {
       int i = top + k;
       bool s = i == sel;
-      color_t bg = s ? C_ACC_L : C_WHITE;
+      color_t bg = s ? C_ACC : C_WHITE;
       fill(7, y, SCR_W - 14, ROW_H - 1, bg);
-      if (s) fill(7, y, 3, ROW_H - 1, C_ACC);
       text(items[i], 16, y + 6, false, C_INK, bg);
-      if (i == cur) text("\xe2\x9c\x93", SCR_W - 24, y + 6, false, C_ACC_D, bg);
+      if (i == cur) text("\xe2\x9c\x93", SCR_W - 24, y + 6, false, C_INK, bg);
     }
     if (n > PAGE_VISIBLE) {
       int h = vis * ROW_H, bh = h * PAGE_VISIBLE / n;
@@ -125,21 +123,21 @@ static void wait_back(void) {
 
 static void about(void) {
   status_bar("PARAM" E_MAJ_GRAVE "TRES");
-  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_BG2);
-  text(A_GRAVE_MAJ " propos", 12, SB_H + 6, false, C_MUTED, C_BG2);
-  const char *labels[4] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID", "Touche maison"};
-  const char *values[4] = {"Lyra", plat_info(1), plat_info(2), plat_info(3)};
+  fill(0, SB_H, SCR_W, SCR_H - SB_H, C_WHITE);
+  text(A_GRAVE_MAJ " propos", 12, SB_H + 6, false, C_MUTED, C_WHITE);
+  const char *labels[3] = {"Nom", "Num" E_AIGU "ro de s" E_AIGU "rie", "FCC ID"};
+  const char *values[3] = {"Lyra", plat_info(1), plat_info(2)};
   int y = SB_H + 26;
-  fill(6, y - 1, SCR_W - 12, 4 * ROW_H + 1, C_LINE);
-  for (int i = 0; i < 4; i++, y += ROW_H) {
+  fill(6, y - 1, SCR_W - 12, 3 * ROW_H + 1, C_LINE);
+  for (int i = 0; i < 3; i++, y += ROW_H) {
     fill(7, y, SCR_W - 14, ROW_H - 1, C_WHITE);
     text(labels[i], 16, y + 6, false, C_INK, C_WHITE);
     text_right(values[i], SCR_W - 16, y + 6, false, C_MUTED, C_WHITE);
   }
   y += 12;
-  text("Police : Source Code Pro (SIL OFL 1.1)", 12, y, false, C_MUTED, C_BG2);
-  text("MicroPython (licence MIT)", 12, y + 16, false, C_MUTED, C_BG2);
-  text("Pour quitter Lyra : RESET au dos.", 12, y + 32, false, C_MUTED, C_BG2);
+  text("Police : Source Code Pro (SIL OFL 1.1)", 12, y, false, C_MUTED, C_WHITE);
+  text("MicroPython (licence MIT)", 12, y + 16, false, C_MUTED, C_WHITE);
+  text("Pour quitter Lyra : RESET au dos.", 12, y + 32, false, C_MUTED, C_WHITE);
   wait_back();
 }
 

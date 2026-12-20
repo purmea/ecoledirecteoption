@@ -33,8 +33,10 @@ static const app_t APPS[12] = {
 #define NAPPS 12
 #define COLS 3
 #define ROWS ((NAPPS + COLS - 1) / COLS)
-#define ROW_H 100                 // hauteur d'une rangée d'applications
-#define HOME_Y (SB_H + 10)        // haut de la première rangée visible
+#define ROW_H 104                 // case d'une application : 104 × 104
+#define HOME_Y SB_H               // haut de la première rangée visible
+#define CELL_W 104
+#define HOME_X 4
 #define HOME_H (SCR_H - SB_H)     // zone sous la barre d'état
 
 #define HOME_BG C_WHITE
@@ -47,7 +49,7 @@ static void draw_label(int i, int cx, int y, bool s) {
   int w = text_w(name, false);
   int x = cx - w / 2;
   if (s) {
-    fill(x - 5, y - 2, w + 10, FONT_SH + 4, C_ACC);
+    fill(x - 4, y - 1, w + 8, FONT_SH + 2, C_ACC);
     text(name, x, y, false, C_INK, C_ACC);
   } else {
     text(name, x, y, false, C_INK, HOME_BG);
@@ -58,13 +60,13 @@ static void draw_home(int sel) {
   status_bar("APPLICATIONS");
   ui_clip(0, SB_H, SCR_W, HOME_H);
   fill(0, SB_H, SCR_W, HOME_H, HOME_BG);
-  int cw = (SCR_W - 8) / COLS;
   for (int i = 0; i < NAPPS; i++) {
     int col = i % COLS, row = i / COLS - s_top;
-    int cx = 2 + col * cw + cw / 2, y = HOME_Y + row * ROW_H;
+    int cx = HOME_X + col * CELL_W + CELL_W / 2, y = HOME_Y + row * ROW_H;
     if (y >= SCR_H || y + ROW_H <= SB_H) continue;
-    blit(cx - ICON_W / 2, y + 6, ICON_W, ICON_W, ICONS[i].color, ICONS[i].alpha);
-    draw_label(i, cx, y + ICON_W + 16, i == sel);
+    // icône à 22 points du haut de la case, nom en bas de la case
+    blit(cx - ICON_W / 2, y + 22, ICON_W, ICON_W, ICONS[i].color, ICONS[i].alpha);
+    draw_label(i, cx, y + ROW_H - FONT_SH - 1, i == sel);
   }
   // barre de défilement à droite
   int th = HOME_H - 24, ty = SB_H + 12;
